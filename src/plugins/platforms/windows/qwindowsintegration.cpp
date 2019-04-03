@@ -241,10 +241,16 @@ QWindowsIntegrationPrivate::QWindowsIntegrationPrivate(const QStringList &paramL
     m_options = parseOptions(paramList, &tabletAbsoluteRange, &dpiAwareness);
     QWindowsFontDatabase::setFontOptions(m_options);
 
+    if (QCoreApplication::testAttribute(Qt::AA_MSWindowsUseWinTabAPI)) {
+        m_options |= QWindowsIntegration::DontUseWMPointer;
+    }
+
     if (m_context.initPointer(m_options)) {
         QCoreApplication::setAttribute(Qt::AA_CompressHighFrequencyEvents);
     } else {
-        m_context.initTablet(m_options);
+        if (m_context.initTablet(m_options))
+            QCoreApplication::setAttribute(Qt::AA_MSWindowsUseWinTabAPI);
+
         if (tabletAbsoluteRange >= 0)
             m_context.setTabletAbsoluteRange(tabletAbsoluteRange);
     }
