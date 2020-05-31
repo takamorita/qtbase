@@ -52,9 +52,12 @@ public:
     QString fileName(FileName file = DefaultName) const override;
     QAbstractFileEngine::Iterator *beginEntryList(QDir::Filters filters, const QStringList &filterNames) override;
     QAbstractFileEngine::Iterator *endEntryList() override;
+
+    /// Resolves the URI to the actual filename
+    void setResolvedFileName(const QString& uri);
 private:
     QString m_file;
-
+    QString m_resolvedName;
 };
 
 class AndroidContentFileEngineHandler : public QAbstractFileEngineHandler
