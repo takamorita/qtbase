@@ -1541,9 +1541,7 @@ bool QMenuPrivate::hasMouseMoved(const QPoint &globalPos)
 {
     //determines if the mouse has moved (ie its initial position has
     //changed by more than QApplication::startDragDistance()
-    //or if there were at least 6 mouse motions)
-    return motions > 6 ||
-        QApplication::startDragDistance() < (mousePopupPos - globalPos).manhattanLength();
+    return QApplication::startDragDistance() < (mousePopupPos - globalPos).manhattanLength();
 }
 
 
@@ -3473,7 +3471,7 @@ void QMenu::mouseMoveEvent(QMouseEvent *e)
         return;
 
     d->motions++;
-    if (d->motions == 0)
+    if (!d->hasMouseMoved(e->globalPos()))
         return;
 
     d->hasHadMouse = d->hasHadMouse || rect().contains(e->pos());
