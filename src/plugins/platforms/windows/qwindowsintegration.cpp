@@ -242,17 +242,24 @@ QWindowsIntegrationPrivate::QWindowsIntegrationPrivate(const QStringList &paramL
     QWindowsFontDatabase::setFontOptions(m_options);
 
     if (QCoreApplication::testAttribute(Qt::AA_MSWindowsUseWinTabAPI)) {
-        m_options |= QWindowsIntegration::DontUseWMPointer;
+        if (m_context.initTablet(m_options)) {
+            m_options |= QWindowsIntegration::DontUseWMPointer;
+            if (tabletAbsoluteRange >= 0)
+                m_context.setTabletAbsoluteRange(tabletAbsoluteRange);
+        } else {
+            QCoreApplication::setAttribute(Qt::AA_MSWindowsUseWinTabAPI, false);
+        }
     }
 
     if (m_context.initPointer(m_options)) {
         QCoreApplication::setAttribute(Qt::AA_CompressHighFrequencyEvents);
-    } else {
-        if (m_context.initTablet(m_options))
+    } else if (!QCoreApplication::testAttribute(Qt::AA_MSWindowsUseWinTabAPI)) {
+        if (m_context.initTablet(m_options)) {
+            m_options |= QWindowsIntegration::DontUseWMPointer;
             QCoreApplication::setAttribute(Qt::AA_MSWindowsUseWinTabAPI);
-
-        if (tabletAbsoluteRange >= 0)
-            m_context.setTabletAbsoluteRange(tabletAbsoluteRange);
+            if (tabletAbsoluteRange >= 0)
+                m_context.setTabletAbsoluteRange(tabletAbsoluteRange);
+        }
     }
 
     if (!dpiAwarenessSet) { // Set only once in case of repeated instantiations of QGuiApplication.
