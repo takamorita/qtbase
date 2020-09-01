@@ -539,10 +539,23 @@ bool QWindowsTabletSupport::translateTabletProximityEvent(WPARAM /* wParam */, L
      */
     BYTE logicalButtons[32];
     memset(logicalButtons, 0, 32);
-    m_winTab32DLL.wTInfo(WTI_CURSORS + currentCursor, CSR_SYSBTNMAP, &logicalButtons);
-    m_devices[m_currentDevice].buttonsMap[0x1] = logicalButtons[0];
-    m_devices[m_currentDevice].buttonsMap[0x2] = logicalButtons[1];
-    m_devices[m_currentDevice].buttonsMap[0x4] = logicalButtons[2];
+    const int numMappedButtons = m_winTab32DLL.wTInfo(WTI_CURSORS + currentCursor, CSR_SYSBTNMAP, &logicalButtons);
+
+    if (numMappedButtons <= 0 || !logicalButtons[0]) {
+        /**
+         * Some WinTab drivers (e.g. Lenovo Yoga C940) fail to report tablet
+         * button mapping and return zeros in the entire mapping array. If that
+         * is the case, map stylus press to the left mouse button as a fallback.
+         */
+        qCWarning(lcQpaTablet) << "WARNING: driver reports that stylus press is not mapped to any mouse button. Force-map it to left button";
+        m_devices[m_currentDevice].buttonsMap[0x1] = 0x1;
+        m_devices[m_currentDevice].buttonsMap[0x2] = 0x2;
+        m_devices[m_currentDevice].buttonsMap[0x4] = 0x4;
+    } else {
+        m_devices[m_currentDevice].buttonsMap[0x1] = logicalButtons[0];
+        m_devices[m_currentDevice].buttonsMap[0x2] = logicalButtons[1];
+        m_devices[m_currentDevice].buttonsMap[0x4] = logicalButtons[2];
+    }
 
     m_devices[m_currentDevice].currentPointerType = pointerType(currentCursor);
     m_state = PenProximity;
