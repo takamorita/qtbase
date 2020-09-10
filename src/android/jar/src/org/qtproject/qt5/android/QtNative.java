@@ -770,7 +770,7 @@ public class QtNative
     }
     //@ANDROID-9
 
-    static public void sendTouchEvent(MotionEvent event, int id)
+    static public boolean sendTouchEvent(MotionEvent event, int id)
     {
         int pointerType = 0;
 
@@ -787,30 +787,64 @@ public class QtNative
         }
 
         if (event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) {
-            sendMouseEvent(event, id);
+            return sendMouseEvent(event, id);
         } else if (m_tabletEventSupported && pointerType != 0) {
+            final int historySize = event.getHistorySize();
+            for (int h = 0; h < historySize; h++) {
+                float tiltRot = event.getHistoricalAxisValue(MotionEvent.AXIS_TILT, h);
+                float orientation = event.getHistoricalAxisValue(MotionEvent.AXIS_ORIENTATION, h);
+
+                float tiltX = (float) Math.toDegrees(-Math.sin(orientation) * tiltRot);
+                float tiltY = (float) Math.toDegrees(Math.cos(orientation) * tiltRot);
+
+                tabletEvent(id, event.getDeviceId(), event.getHistoricalEventTime(h), event.getActionMasked(),
+                            pointerType, event.getButtonState(), event.getHistoricalX(h),
+                            event.getHistoricalY(h), event.getHistoricalPressure(h), tiltX, tiltY,
+                            (float)Math.toDegrees(orientation), event.getMetaState());
+            }
             float tiltRot = event.getAxisValue(MotionEvent.AXIS_TILT);
             float orientation = event.getAxisValue(MotionEvent.AXIS_ORIENTATION);
             float tiltX = (float) Math.toDegrees(-Math.sin(orientation) * tiltRot);
             float tiltY = (float) Math.toDegrees(Math.cos(orientation) * tiltRot);
-            tabletEvent(id, event.getDeviceId(), event.getEventTime(), event.getAction(), pointerType,
+            tabletEvent(id, event.getDeviceId(), event.getEventTime(), event.getActionMasked(), pointerType,
                 event.getButtonState(), event.getX(), event.getY(), event.getPressure(), tiltX, tiltY,
                 (float) Math.toDegrees(orientation), event.getMetaState());
+            return true;
         } else {
+            final int historySize = event.getHistorySize();
             touchBegin(id);
-            for (int i = 0; i < event.getPointerCount(); ++i) {
+            // batched ones
+            for (int h = 0; h < historySize; h++) {
+                touchBegin(id);
+                for (int i = 0; i < event.getPointerCount(); ++i) {
                     touchAdd(id,
                              event.getPointerId(i),
                              getAction(i, event),
                              i == 0,
-                             (int)event.getX(i),
-                             (int)event.getY(i),
-                             event.getTouchMajor(i),
-                             event.getTouchMinor(i),
-                             event.getOrientation(i),
-                             event.getPressure(i));
+                             (int)event.getHistoricalX(i, h),
+                             (int)event.getHistoricalY(i, h),
+                             event.getHistoricalTouchMajor(i, h),
+                             event.getHistoricalTouchMinor(i, h),
+                             event.getHistoricalOrientation(i, h),
+                             event.getHistoricalPressure(i, h));
+                }
+                touchEnd(id, event.getAction());
+            }
+            touchBegin(id);
+            for (int i = 0; i < event.getPointerCount(); ++i) {
+                touchAdd(id,
+                        event.getPointerId(i),
+                        getAction(i, event),
+                        i == 0,
+                        (int)event.getX(i),
+                        (int)event.getY(i),
+                        event.getTouchMajor(i),
+                        event.getTouchMinor(i),
+                        event.getOrientation(i),
+                        event.getPressure(i));
             }
             touchEnd(id, event.getAction());
+            return true;
         }
     }
 
@@ -821,12 +855,19 @@ public class QtNative
 
     static public boolean sendGenericMotionEvent(MotionEvent event, int id)
     {
-        if (((event.getAction() & (MotionEvent.ACTION_SCROLL | MotionEvent.ACTION_HOVER_MOVE)) == 0)
-                || (event.getSource() & InputDevice.SOURCE_CLASS_POINTER) != InputDevice.SOURCE_CLASS_POINTER) {
+        if (!event.isFromSource(InputDevice.SOURCE_CLASS_POINTER)) {
             return false;
         }
 
-        return sendMouseEvent(event, id);
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+                return sendMouseEvent(event, id);
+        } else if ((event.getSource() & (InputDevice.SOURCE_STYLUS |
+                                         InputDevice.SOURCE_TOUCHPAD |
+                                         InputDevice.SOURCE_TOUCHSCREEN)) != 0) {
+
+            return sendTouchEvent(event, id);
+        }
+        return false;
     }
 
     static public boolean sendMouseEvent(MotionEvent event, int id)

@@ -374,14 +374,19 @@ namespace QtAndroidInput
         // when action == ACTION_UP (1) it's a release; otherwise we say which button is pressed
         Qt::MouseButtons buttons = Qt::NoButton;
         switch (action) {
-        case 1:     // ACTION_UP
-        case 212:   // stylus release while side-button held on Galaxy Note 4
+        case AMOTION_EVENT_ACTION_UP:
             buttons = Qt::NoButton;
             break;
-        default:    // action is press or drag
-            if (buttonState == 0)
+        case AMOTION_EVENT_ACTION_MOVE:
+        case AMOTION_EVENT_ACTION_DOWN:
+            if (!buttonState)
                 buttons = Qt::LeftButton;
-            else // 2 means RightButton
+        default:
+            if (buttonState == AMOTION_EVENT_BUTTON_STYLUS_PRIMARY)
+                buttons = Qt::MiddleButton;
+            else if (buttonState == AMOTION_EVENT_BUTTON_STYLUS_SECONDARY)
+                buttons = Qt::RightButton;
+            else if (buttonState)
                 buttons = Qt::MouseButtons(buttonState);
             break;
         }
