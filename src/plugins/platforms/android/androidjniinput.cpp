@@ -227,17 +227,25 @@ namespace QtAndroidInput
         m_ignoreMouseEvents = true;
         QPoint globalPos(x,y);
         QWindow *tlw = topLevelWindowAt(globalPos);
-        QPoint localPos = tlw ? (globalPos-tlw->position()) : globalPos;
-
-        // Click right button if no other button is already pressed.
-        if (!m_mouseGrabber) {
-            QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
-                                                     Qt::MouseButtons(Qt::RightButton), Qt::RightButton,
-                                                     QEvent::MouseButtonPress);
-            QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
-                                                     Qt::MouseButtons(Qt::NoButton), Qt::RightButton,
-                                                     QEvent::MouseButtonRelease);
+        QPoint localPos = globalPos;
+        if (tlw && tlw->handle()) {
+            localPos = tlw->handle()->mapFromGlobal(globalPos);
         }
+
+        // Release left button
+        QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
+                                                 Qt::MouseButtons(Qt::NoButton), Qt::LeftButton,
+                                                 QEvent::MouseButtonRelease);
+
+        // Press right button
+        QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
+                                                 Qt::MouseButtons(Qt::RightButton), Qt::RightButton,
+                                                 QEvent::MouseButtonPress);
+
+        // Release right button
+        QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
+                                                 Qt::MouseButtons(Qt::NoButton), Qt::RightButton,
+                                                 QEvent::MouseButtonRelease);
     }
 
     static void touchBegin(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/)
