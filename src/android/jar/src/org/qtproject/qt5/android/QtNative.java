@@ -118,6 +118,8 @@ public class QtNative
     private static ArrayList<String> m_knownDirs = new ArrayList<String>();
     private static final String NoPermissionErrorMessage = "No permissions to open Uri";
 
+    private static HashMap<Integer, ParcelFileDescriptor> m_parcelFileDescriptors = new HashMap<Integer, ParcelFileDescriptor>();
+
     private static final Runnable runPendingCppRunnablesRunnable = new Runnable() {
         @Override
         public void run() {
@@ -190,8 +192,9 @@ public class QtNative
                 if (!openMode.equals("r"))
                    isRightPermission = permissions.get(i).isWritePermission();
 
-                if (iterUri.getPath().equals(uriStr) && isRightPermission)
+                if (iterUri.getPath().equals(uriStr) && isRightPermission) {
                     return iterUri;
+                }
             }
 
             // if we only have transient permissions on uri all the above will fail,
@@ -251,7 +254,8 @@ public class QtNative
         try {
             ContentResolver resolver = context.getContentResolver();
             ParcelFileDescriptor fdDesc = resolver.openFileDescriptor(uri, openMode);
-            return fdDesc.detachFd();
+            m_parcelFileDescriptors.put(fdDesc.getFd(), fdDesc);
+            return fdDesc.getFd();
         } catch (FileNotFoundException e) {
             e.printStackTrace();
         } catch (IllegalArgumentException e) {
@@ -261,6 +265,23 @@ public class QtNative
             Log.e(QtTAG, NoPermissionErrorMessage);
         }
         return error;
+    }
+
+    public static boolean closeFd(int fd)
+    {
+        ParcelFileDescriptor pfd = m_parcelFileDescriptors.get(fd);
+        if (pfd == null) {
+            Log.wtf(QtTAG, "File descriptor doesn't exist in cache");
+            return false;
+        }
+
+        try {
+            pfd.close();
+            return true;
+        } catch (IOException e) {
+            Log.e(QtTAG, "closeFd(): Failed to close the FD", e);
+            return false;
+        }
     }
 
     public static long getSize(Context context, String contentUrl)
@@ -425,7 +446,7 @@ public class QtNative
     {
         Uri uri = getUriWithValidPermission(context, contentUrl, "r");
         if (uri == null) {
-            Log.e(QtTAG, "getFileNameFromUri(): No permissions to open Uri");
+            Log.e(QtTAG, "getFileNameFromUri(): No permissions to open Uri:" + contentUrl);
             return null;
         }
 
