@@ -1072,6 +1072,15 @@ public class QtNative
         if (Build.VERSION.SDK_INT >= 28 && m_clipboardManager != null)
             m_clipboardManager.clearPrimaryClip();
          m_usePrimaryClip = false;
+        m_usePrimaryClip = false;
+        if (m_clipboardManager != null) {
+            if (Build.VERSION.SDK_INT >= 28) {
+                m_clipboardManager.clearPrimaryClip();
+            } else {
+                ClipData clipData = ClipData.newPlainText("text/plain", "");
+                m_clipboardManager.setPrimaryClip(clipData);
+            }
+        }
     }
     private static void setClipboardText(String text)
     {
@@ -1127,6 +1136,14 @@ public class QtNative
         } catch (Exception e) {
             Log.e(QtTAG, "Failed to set clipboard data", e);
         }
+    }
+
+    private static boolean hasClipData()
+    {
+        if (m_clipboardManager != null) {
+            return m_clipboardManager.hasPrimaryClip() && m_usePrimaryClip;
+        }
+        return false;
     }
 
     private static void setClipboardHtml(String text, String html)

@@ -44,36 +44,43 @@
 QT_BEGIN_NAMESPACE
 
 QAndroidPlatformClipboard::QAndroidPlatformClipboard()
+    : m_mimeData(nullptr)
 {
     QtAndroidClipboard::setClipboardManager(this);
 }
 
 QAndroidPlatformClipboard::~QAndroidPlatformClipboard()
 {
-    if (data)
-        delete data;
 }
 
 QMimeData *QAndroidPlatformClipboard::mimeData(QClipboard::Mode mode)
 {
     Q_UNUSED(mode);
     Q_ASSERT(supportsMode(mode));
-    if (data)
+    QMimeData *data = QtAndroidClipboard::getClipboardMimeData();
+
+    // this means clipboard is empty, so data could possibly be in m_mimeData
+    if (!QtAndroidClipboard::hasClipboardMimeData() && m_mimeData) {
         data->deleteLater();
-    data = QtAndroidClipboard::getClipboardMimeData();
-    return data;
+        return m_mimeData.data();
+    } else {
+        m_mimeData.reset(data);
+        return m_mimeData.data();
+    }
 }
 
 void QAndroidPlatformClipboard::setMimeData(QMimeData *data, QClipboard::Mode mode)
 {
-    if (!data) {
-        QtAndroidClipboard::clearClipboardData();
-        return;
+    if (data && supportsMode(mode) && m_mimeData.data() != data) {
+        if (data->hasHtml() || data->hasText() || data->hasUrls()) {
+            QtAndroidClipboard::setClipboardMimeData(data);
+            data->deleteLater();
+        } else {
+            m_mimeData.reset(data);
+            QtAndroidClipboard::clearClipboardMimeData();
+            emitChanged(mode);
+        }
     }
-    if (data && supportsMode(mode))
-        QtAndroidClipboard::setClipboardMimeData(data);
-    if (data != 0)
-        data->deleteLater();
 }
 
 bool QAndroidPlatformClipboard::supportsMode(QClipboard::Mode mode) const

@@ -55,6 +55,8 @@ namespace QtAndroidClipboard
     QMimeData *getClipboardMimeData();
     void clearClipboardData();
     void onClipboardDataChanged(JNIEnv */*env*/, jobject /*thiz*/);
+    bool hasClipboardMimeData();
+    void clearClipboardMimeData();
     // Clipboard support
 }
 
