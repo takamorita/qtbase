@@ -259,10 +259,7 @@ public class QtNative
         } catch (FileNotFoundException e) {
             e.printStackTrace();
         } catch (IllegalArgumentException e) {
-            Log.e(QtTAG, "openFdForContentUrl(): Invalid Uri");
-            e.printStackTrace();
-        } catch (SecurityException e) {
-            Log.e(QtTAG, NoPermissionErrorMessage);
+            Log.e(QtTAG, "openFdForContentUrl(): Invalid Uri: " + e);
         }
         return error;
     }
