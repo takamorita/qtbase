@@ -112,8 +112,13 @@ void QAndroidPlatformWindow::setVisible(bool visible)
         platformScreen()->removeWindow(this);
 
     QRect availableGeometry = screen()->availableGeometry();
-    if (geometry().width() > 0 && geometry().height() > 0 && availableGeometry.width() > 0 && availableGeometry.height() > 0)
-        QPlatformWindow::setVisible(visible);
+    if (geometry().width() > 0 && geometry().height() > 0 && availableGeometry.width() > 0
+        && availableGeometry.height() > 0) {
+        QWindowSystemInterface::handleExposeEvent(window(),
+                                                  QRect(QPoint(), geometry().size()));
+        QWindowSystemInterface::flushWindowSystemEvents(
+            QEventLoop::ExcludeUserInputEvents);
+    }
 }
 
 void QAndroidPlatformWindow::setWindowState(Qt::WindowStates state)
