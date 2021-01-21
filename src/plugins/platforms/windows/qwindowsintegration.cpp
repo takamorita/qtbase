@@ -234,11 +234,13 @@ QWindowsIntegrationPrivate::QWindowsIntegrationPrivate(const QStringList &paramL
     initOpenGlBlacklistResources();
 
     static bool dpiAwarenessSet = false;
+    static bool hasDpiAwarenessContext = QWindowsContext::user32dll.setProcessDpiAwarenessContext != nullptr;
+    // Default to per-monitor-v2 awareness (if available)
+    QtWindows::ProcessDpiAwareness dpiAwareness = hasDpiAwarenessContext ?
+        QtWindows::ProcessPerMonitorV2DpiAware : QtWindows::ProcessPerMonitorDpiAware;
+
     int tabletAbsoluteRange = -1;
-    // Default to per-monitor awareness to avoid being scaled when monitors with different DPI
-    // are connected to Windows 8.1
-    QtWindows::ProcessDpiAwareness dpiAwareness = QtWindows::ProcessPerMonitorDpiAware;
-    m_options = parseOptions(paramList, &tabletAbsoluteRange, &dpiAwareness);
+    m_options = ::parseOptions(paramList, &tabletAbsoluteRange, &dpiAwareness);
     QWindowsFontDatabase::setFontOptions(m_options);
 
     if (QCoreApplication::testAttribute(Qt::AA_MSWindowsUseWinTabAPI)) {
@@ -266,7 +268,6 @@ QWindowsIntegrationPrivate::QWindowsIntegrationPrivate(const QStringList &paramL
         if (!QCoreApplication::testAttribute(Qt::AA_PluginApplication)) {
 
             // DpiAwareV2 requires using new API
-            bool hasDpiAwarenessContext = QWindowsContext::user32dll.setProcessDpiAwarenessContext != nullptr;
             if (dpiAwareness == QtWindows::ProcessPerMonitorV2DpiAware && hasDpiAwarenessContext) {
                 m_context.setProcessDpiV2Awareness();
                 qCDebug(lcQpaWindows)
