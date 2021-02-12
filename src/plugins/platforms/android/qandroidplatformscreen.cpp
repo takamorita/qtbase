@@ -129,6 +129,17 @@ QWindow *QAndroidPlatformScreen::topWindow() const
 
 QWindow *QAndroidPlatformScreen::topLevelAt(const QPoint &p) const
 {
+    auto isPopup = [](QAndroidPlatformWindow *w) {
+        return (w->window()->type() & (Qt::Dialog | Qt::Popup) & ~Qt::Window);
+    };
+    // These are the types of widgets which are usually kept on top by the
+    // compositor. But since there is none for SurfaceView, we try our best to
+    // give them the first preference.
+    for (QAndroidPlatformWindow *w : m_windowStack) {
+        if (isPopup(w) && w->geometry().contains(p, false) && w->window()->isVisible()) {
+            return w->window();
+        }
+    }
     for (QAndroidPlatformWindow *w : m_windowStack) {
         if (w->geometry().contains(p, false) && w->window()->isVisible())
             return w->window();
