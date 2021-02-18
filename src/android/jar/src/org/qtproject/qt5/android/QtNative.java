@@ -183,13 +183,16 @@ public class QtNative
             return false;
         }
 
-        int modeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        int modeFlags = 0;
+        if (openMode.startsWith("r")) {
+            modeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        }
 
         if (!"r".equals(openMode)) {
             modeFlags |= Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
         }
 
-        return (m_uriPermissions.get(uri) & modeFlags) != 0;
+        return (m_uriPermissions.get(uri) & modeFlags) == modeFlags;
     }
 
     private static Uri getUriWithValidPermission(Context context, String uri, String openMode)
@@ -461,6 +464,18 @@ public class QtNative
             return results.toArray(new String[results.size()]);
         }
         return results.toArray(new String[results.size()]);
+    }
+
+    public static boolean canWriteToUri(Context context, String contentUrl)
+    {
+        Uri uri = getUriWithValidPermission(context, contentUrl, "w");
+
+        if (uri == null) {
+            Log.e(QtTAG, "canWriteToUri(): No permissions to open Uri in \"w\" mode");
+            return false;
+        } else {
+            return true;
+        }
     }
 
     public static String getFileNameFromUri(Context context, String contentUrl)
