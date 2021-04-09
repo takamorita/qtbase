@@ -397,7 +397,6 @@ public class QtActivity extends Activity
     protected void onDestroy()
     {
         super.onDestroy();
-        QtApplication.invokeDelegate();
     }
     //---------------------------------------------------------------------------
 
