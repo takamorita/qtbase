@@ -92,6 +92,7 @@ void QAndroidPlatformWindow::setGeometry(const QRect &rect)
 {
     QPlatformWindow::setGeometry(rect);
     QWindowSystemInterface::handleGeometryChange(window(), rect);
+    platformScreen()->setWindowGeometry(this, rect);
 }
 
 void QAndroidPlatformWindow::setVisible(bool visible)

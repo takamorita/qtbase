@@ -349,7 +349,10 @@ namespace QtAndroidInput
 #if QT_CONFIG(tabletevent)
         QPointF globalPosF(x, y);
         QPoint globalPos((int)x, (int)y);
-        QWindow *tlw = topLevelWindowAt(globalPos);
+        QWindow *tlw = m_mouseGrabber.data();
+        if (!tlw) {
+            tlw = topLevelWindowAt(globalPos);
+        }
 
         QPointF localPos = globalPosF;
         if (tlw) {
@@ -375,10 +378,13 @@ namespace QtAndroidInput
         Qt::MouseButtons buttons = Qt::NoButton;
         switch (action) {
         case AMOTION_EVENT_ACTION_UP:
+            m_mouseGrabber = nullptr;
             buttons = Qt::NoButton;
             break;
-        case AMOTION_EVENT_ACTION_MOVE:
         case AMOTION_EVENT_ACTION_DOWN:
+            m_mouseGrabber = tlw;
+            // fall through
+        case AMOTION_EVENT_ACTION_MOVE:
             if (!buttonState)
                 buttons = Qt::LeftButton;
         default:

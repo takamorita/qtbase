@@ -53,7 +53,7 @@ public:
     QPaintDevice *paintDevice() override;
     void flush(QWindow *window, const QRegion &region, const QPoint &offset) override;
     void resize(const QSize &size, const QRegion &staticContents) override;
-    QImage toImage() const override { return m_image; }
+    QImage toImage() const override;
     void setBackingStore(QWindow *window);
 protected:
     QImage m_image;

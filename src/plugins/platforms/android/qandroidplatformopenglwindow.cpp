@@ -82,17 +82,18 @@ void QAndroidPlatformOpenGLWindow::repaint(const QRegion &region)
 
     QRect currentGeometry = geometry();
 
-    QRect dirtyClient = region.boundingRect();
-    QRect dirtyRegion(currentGeometry.left() + dirtyClient.left(),
-                      currentGeometry.top() + dirtyClient.top(),
-                      dirtyClient.width(),
-                      dirtyClient.height());
+    QRect dirtyClient = region.boundingRect(); // not sure if this is necessary
+    QRegion dirtyRegion = dirtyClient;
+    dirtyRegion += currentGeometry;
+
     QRect mOldGeometryLocal = m_oldGeometry;
     m_oldGeometry = currentGeometry;
     // If this is a move, redraw the previous location
     if (mOldGeometryLocal != currentGeometry)
         platformScreen()->setDirty(mOldGeometryLocal);
-    platformScreen()->setDirty(dirtyRegion);
+    for (const auto &dirtyRect : dirtyRegion) {
+        platformScreen()->setDirty(dirtyRect);
+    }
 }
 
 void QAndroidPlatformOpenGLWindow::setGeometry(const QRect &rect)
@@ -114,8 +115,7 @@ void QAndroidPlatformOpenGLWindow::setGeometry(const QRect &rect)
         QWindowSystemInterface::handleExposeEvent(window(), QRect(QPoint(0, 0), rect.size()));
     }
 
-    if (rect.topLeft() != m_oldGeometry.topLeft())
-        repaint(QRegion(rect));
+    repaint(QRegion(rect));
 }
 
 EGLSurface QAndroidPlatformOpenGLWindow::eglSurface(EGLConfig config)

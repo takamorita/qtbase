@@ -45,7 +45,8 @@ SOURCES += $$PWD/main.cpp \
            $$PWD/qandroidplatformforeignwindow.cpp \
            $$PWD/qandroideventdispatcher.cpp \
            $$PWD/qandroidplatformoffscreensurface.cpp \
-           $$PWD/qandroidplatformfiledialoghelper.cpp
+           $$PWD/qandroidplatformfiledialoghelper.cpp \
+           $$PWD/qandroidplatformwindowmanager.cpp
 
 HEADERS += $$PWD/qandroidplatformintegration.h \
            $$PWD/androidcontentfileengine.h \
@@ -76,7 +77,8 @@ HEADERS += $$PWD/qandroidplatformintegration.h \
            $$PWD/qandroidplatformforeignwindow.h \
            $$PWD/qandroideventdispatcher.h \
            $$PWD/qandroidplatformoffscreensurface.h \
-           $$PWD/qandroidplatformfiledialoghelper.h
+           $$PWD/qandroidplatformfiledialoghelper.h \
+           $$PWD/qandroidplatformwindowmanager.h
 
 qtConfig(android-style-assets): SOURCES += $$PWD/extract.cpp
 else: SOURCES += $$PWD/extract-dummy.cpp

@@ -42,6 +42,7 @@
 #include "qandroidplatformscreen.h"
 #include "qandroidplatformwindow.h"
 #include <qpa/qplatformscreen.h>
+#include <private/qhighdpiscaling_p.h>
 
 QT_BEGIN_NAMESPACE
 
@@ -54,6 +55,7 @@ QAndroidPlatformBackingStore::QAndroidPlatformBackingStore(QWindow *window)
 
 QPaintDevice *QAndroidPlatformBackingStore::paintDevice()
 {
+    Q_ASSERT(!m_image.isNull());
     return &m_image;
 }
 
@@ -71,8 +73,17 @@ void QAndroidPlatformBackingStore::resize(const QSize &size, const QRegion &stat
 {
     Q_UNUSED(staticContents);
 
-    if (m_image.size() != size)
+    if (m_image.size() != size) {
         m_image = QImage(size, window()->screen()->handle()->format());
+    }
+}
+
+QImage QAndroidPlatformBackingStore::toImage() const
+{
+    if (m_image.isNull()) {
+        qDebug() << "QAndroidPlatformBackingStore::toImage(): image is null";
+    }
+    return m_image;
 }
 
 void QAndroidPlatformBackingStore::setBackingStore(QWindow *window)

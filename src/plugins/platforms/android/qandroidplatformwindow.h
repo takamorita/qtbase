@@ -89,7 +89,6 @@ public:
 
     virtual void repaint(const QRegion &) { }
 
-protected:
     void setGeometry(const QRect &rect) override;
 
 protected:

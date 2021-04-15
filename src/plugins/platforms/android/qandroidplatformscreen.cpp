@@ -50,6 +50,7 @@
 #include "androidjnimain.h"
 #include "androidjnimenu.h"
 #include "androiddeadlockprotector.h"
+#include "qandroidplatformwindowmanager.h"
 
 #include <android/bitmap.h>
 #include <android/native_window_jni.h>
@@ -162,6 +163,15 @@ void QAndroidPlatformScreen::addWindow(QAndroidPlatformWindow *window)
     if (window->parent() && window->isRaster())
         return;
 
+    if ((window->window()->type() == Qt::Dialog || window->window()->type() == Qt::Tool)
+        && (window->window()->flags() & Qt::FramelessWindowHint) == 0) {
+        // we will manage memory ourselves, because our parent is always
+        // MainWindow
+        QAndroidPlatformWindowManager *wm = new QAndroidPlatformWindowManager(window);
+        wm->show();
+        m_windowManagers.insert(window->winId(), wm);
+    }
+
     Q_ASSERT(!m_windowStack.contains(window));
     m_windowStack.prepend(window);
     if (window->isRaster()) {
@@ -179,6 +189,12 @@ void QAndroidPlatformScreen::removeWindow(QAndroidPlatformWindow *window)
     if (window->parent() && window->isRaster())
         return;
 
+    if (m_windowManagers.contains(window->winId())) {
+        QAndroidPlatformWindowManager *wm = m_windowManagers[window->winId()];
+        m_windowManagers.remove(window->winId());
+        wm->close();
+        delete wm;
+    }
 
     Q_ASSERT(m_windowStack.contains(window));
     m_windowStack.removeOne(window);
@@ -203,6 +219,9 @@ void QAndroidPlatformScreen::raise(QAndroidPlatformWindow *window)
     if (index <= 0)
         return;
     m_windowStack.move(index, 0);
+    if (m_windowManagers.contains(window->winId())) {
+        m_windowStack.move(index + 1, 1);
+    }
     if (window->isRaster()) {
         setDirty(window->geometry());
     }
@@ -217,15 +236,39 @@ void QAndroidPlatformScreen::lower(QAndroidPlatformWindow *window)
         return;
 
     int index = m_windowStack.indexOf(window);
-    if (index == -1 || index == (m_windowStack.size() - 1))
+    if (index == -1)
         return;
-    m_windowStack.move(index, m_windowStack.size() - 1);
+
+    // check if current window is not the last window
+    if (m_windowManagers.contains(window->winId())) {
+        if (index != (m_windowStack.size() - 2)) {
+            // we first move the actual window to last
+            m_windowStack.move(index, m_windowStack.size() - 1);
+            // then we move the window manager window
+            m_windowStack.move(index, m_windowStack.size() - 1);
+        } else {
+            return;
+        }
+    } else if (index != (m_windowStack.size() - 1)) {
+        m_windowStack.move(index, m_windowStack.size() - 1);
+    } else {
+        return;
+    }
+
     if (window->isRaster()) {
         setDirty(window->geometry());
     }
     QWindow *w = topWindow();
     QWindowSystemInterface::handleWindowActivated(w);
     topWindowChanged(w);
+}
+
+
+void QAndroidPlatformScreen::setWindowGeometry(QAndroidPlatformWindow *window, const QRect &rect)
+{
+    if (m_windowManagers.contains(window->winId())) {
+        m_windowManagers[window->winId()]->updateGeometry(rect);
+    }
 }
 
 void QAndroidPlatformScreen::scheduleUpdate()
@@ -398,13 +441,15 @@ void QAndroidPlatformScreen::doRedraw(QImage* screenGrabImage)
             visibleRegion -= targetRect;
             QRect windowRect = targetRect.translated(-window->geometry().topLeft());
             QAndroidPlatformBackingStore *backingStore = static_cast<QAndroidPlatformWindow *>(window)->backingStore();
+
             if (backingStore)
                 compositePainter.drawImage(targetRect.topLeft(), backingStore->toImage(), windowRect);
         }
     }
 
-    for (const QRect &rect : visibleRegion)
+    for (const QRect &rect : visibleRegion) {
         compositePainter.fillRect(rect, QColor(Qt::transparent));
+    }
 
     ret = ANativeWindow_unlockAndPost(m_nativeSurface);
     if (ret >= 0)

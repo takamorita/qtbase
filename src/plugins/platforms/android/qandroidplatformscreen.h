@@ -54,6 +54,7 @@
 
 QT_BEGIN_NAMESPACE
 
+class QAndroidPlatformWindowManager;
 class QAndroidPlatformWindow;
 
 class QAndroidPlatformScreen: public QObject, public QPlatformScreen, public AndroidSurfaceClient
@@ -77,6 +78,8 @@ public:
     void removeWindow(QAndroidPlatformWindow *window);
     void raise(QAndroidPlatformWindow *window);
     void lower(QAndroidPlatformWindow *window);
+    /// @param rect should be in native pixels
+    void setWindowGeometry(QAndroidPlatformWindow *window, const QRect &rect);
 
     void scheduleUpdate();
     void topWindowChanged(QWindow *w);
@@ -125,6 +128,7 @@ private:
     QImage m_lastScreenshot;
     QImage::Format m_pixelFormat = QImage::Format_RGBA8888_Premultiplied;
     bool m_repaintOccurred = false;
+    QMap<int, QAndroidPlatformWindowManager *> m_windowManagers;
 };
 
 QT_END_NAMESPACE
