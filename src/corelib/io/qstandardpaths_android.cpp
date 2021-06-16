@@ -45,11 +45,14 @@
 #include <QtCore/private/qjnihelpers_p.h>
 #include <QtCore/qmap.h>
 #include <QDir>
+#include <QDebug>
 
 QT_BEGIN_NAMESPACE
 
 typedef QMap<QString, QString> AndroidDirCache;
 Q_GLOBAL_STATIC(AndroidDirCache, androidDirCache)
+
+static QString getFilesDir();
 
 static QString testDir()
 {
@@ -115,7 +118,61 @@ static QString getExternalFilesDir(const char *directoryField = 0)
     if (!file.isValid())
         return QString();
 
+    QJNIObjectPrivate mediaMountedObj = QJNIObjectPrivate::getStaticObjectField(
+        "android/os/Environment", "MEDIA_MOUNTED", "Ljava/lang/String;");
+
+    QJNIObjectPrivate storageStateObj = QJNIObjectPrivate::callStaticObjectMethod(
+        "android/os/Environment", "getExternalStorageState", "()Ljava/lang/String;");
+
+    if (!storageStateObj.isValid() || !mediaMountedObj.isValid()) {
+        return QString();
+    }
+
+    QString storageState = storageStateObj.toString();
+    QString mediaMounted = mediaMountedObj.toString();
+    if (storageState != mediaMounted) {
+        qWarning() << "External Storage not mounted";
+        return getFilesDir();
+    }
+
     return (path = getAbsolutePath(file));
+}
+
+static QStringList getExternalFilesDirs(const char *directoryField = 0)
+{
+    QStringList paths;
+
+    QJNIObjectPrivate appCtx = applicationContext();
+    if (!appCtx.isValid())
+        return QStringList();
+
+    QJNIObjectPrivate dirField = QJNIObjectPrivate::fromString(QLatin1String(""));
+    if (directoryField) {
+        dirField = QJNIObjectPrivate::getStaticObjectField("android/os/Environment",
+                                                           directoryField,
+                                                           "Ljava/lang/String;");
+        if (!dirField.isValid())
+            return QStringList();
+    }
+
+    QJNIObjectPrivate files = appCtx.callObjectMethod("getExternalFilesDirs",
+                                                     "(Ljava/lang/String;)[Ljava/io/File;",
+                                                     dirField.object());
+
+    if (!files.isValid())
+        return QStringList();
+
+    auto filesObjectArray = static_cast<jobjectArray>(files.object());
+    QJNIEnvironmentPrivate env;
+    jsize numPaths = env->GetArrayLength(filesObjectArray);
+    for (jsize i = 0; i < numPaths; ++i) {
+        QJNIObjectPrivate file(env->GetObjectArrayElement(filesObjectArray, i));
+        if (file.isValid()) {
+            paths << getAbsolutePath(file);
+        }
+    }
+
+    return paths;
 }
 
 /*
@@ -200,12 +257,12 @@ QString QStandardPaths::writableLocation(StandardLocation type)
     case QStandardPaths::GenericConfigLocation:
     case QStandardPaths::ConfigLocation:
     case QStandardPaths::AppConfigLocation:
-        return getFilesDir() + testDir() + QLatin1String("/settings");
+        return getExternalFilesDir() + testDir() + QLatin1String("/settings");
     case QStandardPaths::GenericDataLocation:
         return getExternalFilesDir() + testDir();
     case QStandardPaths::AppDataLocation:
     case QStandardPaths::AppLocalDataLocation:
-        return getFilesDir() + testDir();
+        return getExternalFilesDir() + testDir();
     case QStandardPaths::GenericCacheLocation:
     case QStandardPaths::RuntimeLocation:
     case QStandardPaths::TempLocation:
@@ -213,7 +270,7 @@ QString QStandardPaths::writableLocation(StandardLocation type)
         return getCacheDir() + testDir();
     case QStandardPaths::DesktopLocation:
     case QStandardPaths::HomeLocation:
-        return getFilesDir();
+        return getExternalFilesDir();
     case QStandardPaths::ApplicationsLocation:
     case QStandardPaths::FontsLocation:
     default:
@@ -253,9 +310,21 @@ QStringList QStandardPaths::standardLocations(StandardLocation type)
                              << getExternalFilesDir("DIRECTORY_DOWNLOADS");
     }
 
+    if (type == AppConfigLocation) {
+        return QStringList() << writableLocation(type)
+                             << getFilesDir() + testDir() + QLatin1String("/settings");
+    }
+
     if (type == AppDataLocation || type == AppLocalDataLocation) {
         return QStringList() << writableLocation(type)
-                             << getExternalFilesDir();
+                             << getFilesDir()
+                             << getExternalFilesDirs();
+    }
+
+    if (type == HomeLocation) {
+        return QStringList() << writableLocation(type)
+                             << getFilesDir()
+                             << getExternalFilesDirs();
     }
 
     if (type == CacheLocation) {
