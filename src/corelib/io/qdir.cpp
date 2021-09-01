@@ -2399,6 +2399,11 @@ static QString qt_cleanPath(const QString &path, bool *ok)
 */
 QString QDir::cleanPath(const QString &path)
 {
+#ifdef Q_OS_ANDROID
+    if (path.startsWith(QLatin1String("content://"))) {
+        return path;
+    }
+#endif
     return qt_cleanPath(path);
 }
 
