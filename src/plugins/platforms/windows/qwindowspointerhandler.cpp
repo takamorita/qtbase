@@ -60,6 +60,7 @@
 #include <QtCore/qloggingcategory.h>
 #include <QtCore/qoperatingsystemversion.h>
 #include <QtCore/qqueue.h>
+#include <QtCore/qset.h>
 
 #include <algorithm>
 
@@ -602,6 +603,10 @@ bool QWindowsPointerHandler::translatePenEvent(QWindow *window, HWND hwnd, QtWin
     if (et & QtWindows::NonClientEventFlag)
         return false; // Let DefWindowProc() handle Non Client messages.
 
+    // Used to track whether a particular pointer is being handled so we can synthesize the mouse events.
+    // Stores the pointerId of pointers that are being handled.
+    static QSet<int> penPointersBeingHandled;
+
     auto *penInfo = static_cast<POINTER_PEN_INFO *>(vPenInfo);
 
     RECT pRect, dRect;
@@ -689,7 +694,7 @@ bool QWindowsPointerHandler::translatePenEvent(QWindow *window, HWND hwnd, QtWin
 
         const Qt::MouseButtons oldButtons = QGuiApplicationPrivate::tabletDevicePoint(sourceDevice).state;
 
-        const bool accepted =
+        bool accepted =
             QWindowSystemInterface::handleTabletEvent(target, localPos, hiResGlobalPos, device, type, mouseButtons,
                                                       pressure, xTilt, yTilt, tangentialPressure, rotation, z,
                                                       sourceDevice, keyModifiers);
@@ -709,10 +714,33 @@ bool QWindowsPointerHandler::translatePenEvent(QWindow *window, HWND hwnd, QtWin
             }
         }
 
-        if (accepted && pressedButton != Qt::NoButton &&
-            (msg.message == WM_POINTERDOWN || msg.message == WM_POINTERUP)) {
+        if (msg.message == WM_POINTERDOWN) {
+            if (accepted) {
+                penPointersBeingHandled.insert(penInfo->pointerInfo.pointerId);
+            } else {
+                penPointersBeingHandled.remove(penInfo->pointerInfo.pointerId);
+            }
+        } else if (msg.message == WM_POINTERUPDATE) {
+            accepted = penPointersBeingHandled.contains(penInfo->pointerInfo.pointerId);
+        } else if (msg.message == WM_POINTERUP) {
+            accepted = penPointersBeingHandled.remove(penInfo->pointerInfo.pointerId);
+        }
+        if (accepted && (
+            msg.message == WM_POINTERUPDATE ||
+            (
+                pressedButton != Qt::NoButton &&
+                (msg.message == WM_POINTERDOWN || msg.message == WM_POINTERUP)
+            )
+        )) {
 
-            QEvent::Type type = (msg.message == WM_POINTERDOWN) ? QEvent::TabletPress : QEvent::TabletRelease;
+            QEvent::Type type;
+            if (msg.message == WM_POINTERDOWN) {
+                type = QEvent::TabletPress;
+            } else if (msg.message == WM_POINTERUP) {
+                type = QEvent::TabletRelease;
+            } else {
+                type = QEvent::TabletMove;
+            }
 
             synthesizeMouseEvent(type, pressedButton, *penInfo);
             return true;
