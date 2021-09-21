@@ -25,6 +25,7 @@ JAVASOURCES += \
     $$PATHPREFIX/EditContextView.java \
     $$PATHPREFIX/EditPopupMenu.java \
     $$PATHPREFIX/CursorHandle.java \
+    $$PATHPREFIX/QtPointerIcon.java \
     $$PATHPREFIX/QtThread.java
 
 # install

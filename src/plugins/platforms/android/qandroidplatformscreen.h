@@ -85,6 +85,8 @@ public:
     void topWindowChanged(QWindow *w);
     int rasterSurfaces();
 
+    QPlatformCursor *cursor() const override { return m_cursor.data(); }
+
 public slots:
     void setDirty(const QRect &rect);
     void setPhysicalSize(const QSize &size);
@@ -129,6 +131,7 @@ private:
     QImage::Format m_pixelFormat = QImage::Format_RGBA8888_Premultiplied;
     bool m_repaintOccurred = false;
     QMap<int, QAndroidPlatformWindowManager *> m_windowManagers;
+    QScopedPointer<QPlatformCursor> m_cursor;
 };
 
 QT_END_NAMESPACE

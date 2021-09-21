@@ -51,6 +51,7 @@
 #include "androidjnimenu.h"
 #include "androiddeadlockprotector.h"
 #include "qandroidplatformwindowmanager.h"
+#include "qandroidplatformcursor.h"
 
 #include <android/bitmap.h>
 #include <android/native_window_jni.h>
@@ -89,7 +90,9 @@ private:
 #endif
 
 QAndroidPlatformScreen::QAndroidPlatformScreen()
-    : QObject(), QPlatformScreen()
+    : QObject()
+    , QPlatformScreen()
+    , m_cursor(new QAndroidPlatformCursor(this))
 {
     m_availableGeometry = QRect(0, 0, QAndroidPlatformIntegration::m_defaultGeometryWidth, QAndroidPlatformIntegration::m_defaultGeometryHeight);
     m_size = QSize(QAndroidPlatformIntegration::m_defaultScreenWidth, QAndroidPlatformIntegration::m_defaultScreenHeight);
