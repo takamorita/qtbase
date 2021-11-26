@@ -68,10 +68,13 @@ bool QAndroidPlatformServices::openUrl(const QUrl &theUrl)
 
     QJNIObjectPrivate urlString = QJNIObjectPrivate::fromString(url.toString());
     QJNIObjectPrivate mimeString = QJNIObjectPrivate::fromString(mime);
-    return QJNIObjectPrivate::callStaticMethod<jboolean>(
-            QtAndroid::applicationClass(), "openURL",
-            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
-            QtAndroidPrivate::context(), urlString.object(), mimeString.object());
+    QJNIObjectPrivate safFileManager = QJNIObjectPrivate::callStaticObjectMethod(
+        "org/qtproject/qt5/android/SAFFileManager", "instance",
+        "()Lorg/qtproject/qt5/android/SAFFileManager;");
+
+    return safFileManager.callMethod<jboolean>("launchUri",
+                                               "(Ljava/lang/String;Ljava/lang/String;)Z",
+                                               urlString.object(), mimeString.object());
 }
 
 bool QAndroidPlatformServices::openDocument(const QUrl &url)

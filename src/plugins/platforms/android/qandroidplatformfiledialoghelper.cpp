@@ -119,6 +119,12 @@ void QAndroidPlatformFileDialogHelper::takePersistableUriPermission(const QJNIOb
             "getContentResolver", "()Landroid/content/ContentResolver;");
     contentResolver.callMethod<void>("takePersistableUriPermission", "(Landroid/net/Uri;I)V",
                                      uri.object(), modeFlags);
+
+    QJNIObjectPrivate safFileManager = QJNIObjectPrivate::callStaticObjectMethod(
+          "org/qtproject/qt5/android/SAFFileManager", "instance",
+          "()Lorg/qtproject/qt5/android/SAFFileManager;");
+
+    safFileManager.callMethod<void>("resetCachedPermission");
 }
 
 void QAndroidPlatformFileDialogHelper::setIntentTitle(const QString &title)

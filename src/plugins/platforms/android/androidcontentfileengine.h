@@ -41,6 +41,9 @@
 #define ANDROIDCONTENTFILEENGINE_H
 
 #include <private/qfsfileengine_p.h>
+#include <private/qjni_p.h>
+
+class AndroidContentFileEngineIterator;
 
 class AndroidContentFileEngine : public QFSFileEngine
 {
@@ -48,24 +51,32 @@ public:
     AndroidContentFileEngine(const QString &fileName);
     bool open(QIODevice::OpenMode openMode) override;
     bool close() override;
+    bool mkdir(const QString &dirName, bool createParentDirectories) const override;
+    bool rmdir(const QString &dirName, bool recurseParentDirectories) const override;
     qint64 size() const override;
     FileFlags fileFlags(FileFlags type = FileInfoAll) const override;
     QString fileName(FileName file = DefaultName) const override;
     bool isRelativePath() const override;
+    bool rename(const QString &newName) override;
+    bool remove() override;
 
-    /// Resolves the URI to the actual filename
-    void setResolvedFileName(const QString& uri);
+    QString getResolvedFileName(const QString &file) const;
 
-    QAbstractFileEngine::Iterator *beginEntryList(QDir::Filters filters, const QStringList &filterNames) override;
+    QAbstractFileEngine::Iterator *
+    beginEntryList(QDir::Filters filters, const QStringList &filterNames) override;
     QAbstractFileEngine::Iterator *endEntryList() override;
 
 private:
     void setFileDescriptor(const int fd);
 
+    void setErrorFromSAF();
+
 private:
     int m_fd;
     QString m_file;
     QString m_resolvedName;
+    QJNIObjectPrivate m_safFileManager;
+    QJNIObjectPrivate m_safError;
 };
 
 class AndroidContentFileEngineHandler : public QAbstractFileEngineHandler
@@ -76,17 +87,25 @@ public:
     QAbstractFileEngine *create(const QString &fileName) const override;
 };
 
-class AndroidContentFileEngineIterator : public QAbstractFileEngineIterator
-{
+class AndroidContentFileEngineIterator : public QAbstractFileEngineIterator {
 public:
-    AndroidContentFileEngineIterator(QDir::Filters filters, const QStringList &filterNames);
+    AndroidContentFileEngineIterator(QJNIObjectPrivate safFileManager,
+                                     QDir::Filters filters,
+                                     const QStringList &filterNames);
     ~AndroidContentFileEngineIterator();
+
     QString next() override;
     bool hasNext() const override;
     QString currentFileName() const override;
+
 private:
+    void fetchEntries() const;
+
+private:
+
     mutable QStringList m_entries;
-    mutable int m_index = -1;
+    mutable int m_index = -2;
+    QJNIObjectPrivate m_safFileManager;
 };
 
 #endif // ANDROIDCONTENTFILEENGINE_H

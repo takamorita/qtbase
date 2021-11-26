@@ -45,10 +45,17 @@
 #include <QDebug>
 
 AndroidContentFileEngine::AndroidContentFileEngine(const QString &f)
-    : m_fd(-1), m_file(f), m_resolvedName(QString())
+    : m_fd(-1)
+    , m_file(f)
+    , m_resolvedName(QString())
+    , m_safFileManager(QJNIObjectPrivate::callStaticObjectMethod(
+          "org/qtproject/qt5/android/SAFFileManager", "instance",
+          "()Lorg/qtproject/qt5/android/SAFFileManager;"))
+    , m_safError(m_safFileManager.getObjectField("mError",
+                                                 "Lorg/qtproject/qt5/android/FileError;"))
 {
+    m_resolvedName = getResolvedFileName(f);
     setFileName(f);
-    setResolvedFileName(f);
 }
 
 bool AndroidContentFileEngine::open(QIODevice::OpenMode openMode)
@@ -77,35 +84,60 @@ bool AndroidContentFileEngine::open(QIODevice::OpenMode openMode)
         openModeStr += QLatin1Char('a');
     }
 
-    const auto fd = QJNIObjectPrivate::callStaticMethod<jint>("org/qtproject/qt5/android/QtNative",
-        "openFdForContentUrl",
-        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)I",
-        QtAndroidPrivate::context(),
+    const auto fd = m_safFileManager.callMethod<jint>(
+        "openFileDescriptor", "(Ljava/lang/String;Ljava/lang/String;)I",
         QJNIObjectPrivate::fromString(m_file).object(),
         QJNIObjectPrivate::fromString(openModeStr).object());
 
     if (fd < 0) {
-        setError(QFileDevice::OpenError, QLatin1String("The file could not be opened."));
+        setErrorFromSAF();
         return false;
     }
 
     setFileDescriptor(fd);
-    return QFSFileEngine::open(openMode, m_fd, QFile::AutoCloseHandle);
+    return QFSFileEngine::open(openMode, m_fd, QFile::DontCloseHandle);
 }
 
 bool AndroidContentFileEngine::close()
 {
-    return QJNIObjectPrivate::callStaticMethod<jboolean>(
-        "org/qtproject/qt5/android/QtNative", "closeFd",
-        "(I)Z", m_fd);
+    setErrorFromSAF();
+    return m_safFileManager.callMethod<jboolean>("closeFileDescriptor", "(I)Z", m_fd);
+}
+
+QJNIObjectPrivate toJavaUri(const QString &stringUri)
+{
+    const auto uri = QJNIObjectPrivate::callStaticObjectMethod(
+        "android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;",
+        QJNIObjectPrivate::fromString(stringUri).object());
+
+    if (!uri.isValid()) {
+        qWarning("Invalid Uri returned");
+    }
+    return uri;
+}
+
+bool AndroidContentFileEngine::mkdir(const QString &dirName, bool createParentDirectories) const
+{
+    return m_safFileManager.callMethod<jboolean>(
+        "mkdir", "(Ljava/lang/String;Z)Z",
+        QJNIObjectPrivate::fromString(dirName).object(), createParentDirectories);
+}
+
+bool AndroidContentFileEngine::rmdir(const QString &dirName, bool recurseParentDirectories) const
+{
+    if (recurseParentDirectories) {
+        qWarning() << "rmpath(): Unsupported";
+    }
+    return m_safFileManager.callMethod<jboolean>(
+        "delete", "(Ljava/lang/String;)Z",
+        QJNIObjectPrivate::fromString(dirName).object());
 }
 
 qint64 AndroidContentFileEngine::size() const
 {
-    const jlong size = QJNIObjectPrivate::callStaticMethod<jlong>(
-            "org/qtproject/qt5/android/QtNative", "getSize",
-            "(Landroid/content/Context;Ljava/lang/String;)J", QtAndroidPrivate::context(),
-            QJNIObjectPrivate::fromString(m_file).object());
+    const jlong size = m_safFileManager.callMethod<jlong>(
+        "getSize", "(Ljava/lang/String;)J",
+        QJNIObjectPrivate::fromString(m_file).object());
     return (qint64)size;
 }
 
@@ -113,26 +145,27 @@ AndroidContentFileEngine::FileFlags AndroidContentFileEngine::fileFlags(FileFlag
 {
     const FileFlags commonFlags(ReadOwnerPerm|ReadUserPerm|ReadGroupPerm|ReadOtherPerm|ExistsFlag);
     FileFlags flags;
-    const bool isDir = QJNIObjectPrivate::callStaticMethod<jboolean>(
-            "org/qtproject/qt5/android/QtNative", "checkIfDir",
-            "(Landroid/content/Context;Ljava/lang/String;)Z", QtAndroidPrivate::context(),
-            QJNIObjectPrivate::fromString(fileName(DefaultName)).object());
-    // If it is a directory then we know it exists so there is no reason to explicitly check
-    const bool exists = isDir ? true : QJNIObjectPrivate::callStaticMethod<jboolean>(
-            "org/qtproject/qt5/android/QtNative", "checkFileExists",
-            "(Landroid/content/Context;Ljava/lang/String;)Z", QtAndroidPrivate::context(),
-            QJNIObjectPrivate::fromString(m_file).object());
+    const bool exists =
+        m_safFileManager.callMethod<jboolean>("exists", "(Ljava/lang/String;)Z",
+                                          QJNIObjectPrivate::fromString(m_file).object());
     if (!exists)
         return flags;
 
-    flags = FileType | commonFlags;
+    flags = commonFlags;
 
-    const bool canWrite = QJNIObjectPrivate::callStaticMethod<jboolean>(
-            "org/qtproject/qt5/android/QtNative", "canWriteToUri",
-            "(Landroid/content/Context;Ljava/lang/String;)Z", QtAndroidPrivate::context(),
-            QJNIObjectPrivate::fromString(m_file).object());
+    const bool canWrite =
+        m_safFileManager.callMethod<jboolean>("canWrite", "(Ljava/lang/String;)Z",
+                                          QJNIObjectPrivate::fromString(m_file).object());
     if (canWrite) {
         flags |= (WriteOwnerPerm|WriteUserPerm|WriteGroupPerm|WriteOtherPerm);
+    }
+
+    const bool isDir = m_safFileManager.callMethod<jboolean>(
+        "isDir", "(Ljava/lang/String;)Z", QJNIObjectPrivate::fromString(m_file).object());
+    if (isDir) {
+        flags = DirectoryType | flags;
+    } else {
+        flags = FileType | flags;
     }
     return type & flags;
 }
@@ -140,22 +173,37 @@ AndroidContentFileEngine::FileFlags AndroidContentFileEngine::fileFlags(FileFlag
 QString AndroidContentFileEngine::fileName(FileName f) const
 {
     switch (f) {
-        case DefaultName: {
+    case DefaultName: {
+        // the file isn't created here, so the resolved filename is empty
+        if (m_resolvedName.isEmpty()) {
+            const int pos = m_file.lastIndexOf(QChar(QLatin1Char('/')));
+            return m_file.mid(pos + 1);
+        } else {
             return m_resolvedName;
         }
-        case PathName:
-        case AbsoluteName:
-        case AbsolutePathName:
-        case CanonicalName:
-        case CanonicalPathName:
-            return m_file;
+    }
+    case PathName:
+    case AbsoluteName:
+    case AbsolutePathName:
+    case CanonicalName:
+        return m_file;
+    case CanonicalPathName: {
+        const bool isTree = m_safFileManager.callMethod<jboolean>(
+            "isTreeUri", "(Ljava/lang/String;)Z",
+            QJNIObjectPrivate::fromString(m_file).object());
 
-        case BaseName: {
-            const int pos = m_resolvedName.lastIndexOf(QChar(QLatin1Char('/')));
-            return m_resolvedName.mid(pos);
+        if (isTree) {
+            const int pos = m_file.lastIndexOf(QChar(QLatin1Char('/')));
+            return m_file.left(pos);
         }
-        default:
-            return QString();
+        return m_file;
+    }
+    case BaseName: {
+        const int pos = m_resolvedName.lastIndexOf(QChar(QLatin1Char('/')));
+        return m_resolvedName.mid(pos);
+    }
+    default:
+        return QString();
     }
 }
 
@@ -169,25 +217,63 @@ bool AndroidContentFileEngine::isRelativePath() const
     }
 }
 
-void AndroidContentFileEngine::setResolvedFileName(const QString& uri)
+bool AndroidContentFileEngine::rename(const QString &newName)
 {
-    QJNIObjectPrivate resolvedName = QJNIObjectPrivate::callStaticObjectMethod(
-        "org/qtproject/qt5/android/QtNative",
-        "getFileNameFromUri",
-        "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
-        QtAndroidPrivate::context(),
-        QJNIObjectPrivate::fromString(uri).object());
+    auto renameSaf = [this](QString newName) -> bool {
+        return m_safFileManager.callMethod<jboolean>(
+            "rename", "(Ljava/lang/String;Ljava/lang/String;)Z",
+            QJNIObjectPrivate::fromString(m_file).object(),
+            QJNIObjectPrivate::fromString(newName).object());
+    };
 
-    if (resolvedName.isValid()) {
-        m_resolvedName = resolvedName.toString();
-    } else {
-        qWarning("setResolvedFileName: Couldn't resolve the URI");
+    // if the file doesn't have scheme it means the newName is only the fileName part
+    if (!newName.startsWith("content://")) {
+        return renameSaf(newName);
     }
+
+    auto getPos = [](QString file) {
+        int posDecoded = file.lastIndexOf(QLatin1String("/"));
+        int posEncoded = file.lastIndexOf(QLatin1String("%2F"));
+        return posEncoded > posDecoded ? posEncoded : posDecoded;
+    };
+
+    const QString parent = m_file.left(getPos(m_file));
+
+    if (newName.contains(parent)) {
+        const int pos = getPos(newName);
+        const QString displayName = newName.mid(pos + 1);
+
+        return renameSaf(displayName);
+    }
+
+    m_resolvedName = getResolvedFileName(m_file);
+    return false;
 }
 
-QAbstractFileEngine::Iterator *AndroidContentFileEngine::beginEntryList(QDir::Filters filters, const QStringList &filterNames)
+bool AndroidContentFileEngine::remove()
 {
-    return new AndroidContentFileEngineIterator(filters, filterNames);
+    return m_safFileManager.callMethod<jboolean>(
+        "delete", "(Ljava/lang/String;)Z",
+        QJNIObjectPrivate::fromString(m_file).object());
+}
+
+QString AndroidContentFileEngine::getResolvedFileName(const QString &path) const
+{
+    QJNIObjectPrivate resolvedName = m_safFileManager.callObjectMethod(
+        "getFileName", "(Ljava/lang/String;)Ljava/lang/String;",
+        QJNIObjectPrivate::fromString(path).object());
+
+    if (resolvedName.isValid()) {
+        return resolvedName.toString();
+    }
+    return QString();
+}
+
+QAbstractFileEngine::Iterator *
+AndroidContentFileEngine::beginEntryList(QDir::Filters filters,
+                                         const QStringList &filterNames)
+{
+    return new AndroidContentFileEngineIterator(m_safFileManager, filters, filterNames);
 }
 
 QAbstractFileEngine::Iterator *AndroidContentFileEngine::endEntryList()
@@ -195,17 +281,23 @@ QAbstractFileEngine::Iterator *AndroidContentFileEngine::endEntryList()
     return nullptr;
 }
 
+void AndroidContentFileEngine::setFileDescriptor(const int fd) { m_fd = fd; }
 
-void AndroidContentFileEngine::setFileDescriptor(const int fd)
+void AndroidContentFileEngine::setErrorFromSAF()
 {
-    m_fd = fd;
+    auto error = m_safError.callMethod<jint>("getError");
+    auto errorString =
+        m_safError.callObjectMethod("getErrorString", "()Ljava/lang/String;");
+    if (errorString.isValid()) {
+        setError(static_cast<QFileDevice::FileError>(error), errorString.toString());
+    }
 }
-
 
 AndroidContentFileEngineHandler::AndroidContentFileEngineHandler() = default;
 AndroidContentFileEngineHandler::~AndroidContentFileEngineHandler() = default;
 
-QAbstractFileEngine* AndroidContentFileEngineHandler::create(const QString &fileName) const
+QAbstractFileEngine *
+AndroidContentFileEngineHandler::create(const QString &fileName) const
 {
     if (!fileName.startsWith(QLatin1String("content"))) {
         return nullptr;
@@ -214,57 +306,62 @@ QAbstractFileEngine* AndroidContentFileEngineHandler::create(const QString &file
     return new AndroidContentFileEngine(fileName);
 }
 
-AndroidContentFileEngineIterator::AndroidContentFileEngineIterator(QDir::Filters filters,
-                                                                   const QStringList &filterNames)
+AndroidContentFileEngineIterator::AndroidContentFileEngineIterator(
+    QJNIObjectPrivate safFileManager, QDir::Filters filters,
+    const QStringList &filterNames)
     : QAbstractFileEngineIterator(filters, filterNames)
+    , m_safFileManager(safFileManager)
 {
 }
 
 AndroidContentFileEngineIterator::~AndroidContentFileEngineIterator()
 {
+    m_safFileManager.callMethod<void>("resetListCache");
 }
 
 QString AndroidContentFileEngineIterator::next()
 {
-    if (!hasNext())
+    if (!hasNext()) {
         return QString();
-    ++m_index;
+    }
+    m_index++;
+
+    // just like it is in QFSFileEngineIterator
     return currentFilePath();
 }
 
 bool AndroidContentFileEngineIterator::hasNext() const
 {
-    if (m_index == -1) {
-        if (path().isEmpty())
-            return false;
-        const bool isDir = QJNIObjectPrivate::callStaticMethod<jboolean>(
-                             "org/qtproject/qt5/android/QtNative", "checkIfDir",
-                             "(Landroid/content/Context;Ljava/lang/String;)Z",
-                             QtAndroidPrivate::context(),
-                             QJNIObjectPrivate::fromString(path()).object());
-        if (isDir) {
-            QJNIObjectPrivate objArray = QJNIObjectPrivate::callStaticObjectMethod("org/qtproject/qt5/android/QtNative",
-                                           "listContentsFromTreeUri",
-                                           "(Landroid/content/Context;Ljava/lang/String;)[Ljava/lang/String;",
-                                           QtAndroidPrivate::context(),
-                                           QJNIObjectPrivate::fromString(path()).object());
-            if (objArray.isValid()) {
-                QJNIEnvironmentPrivate env;
-                const jsize length = env->GetArrayLength(static_cast<jarray>(objArray.object()));
-                for (int i = 0; i != length; ++i) {
-                    m_entries << QJNIObjectPrivate(env->GetObjectArrayElement(
-                                static_cast<jobjectArray>(objArray.object()), i)).toString();
-                }
-            }
-        }
-        m_index = 0;
+    if (m_index == -2) {
+        fetchEntries();
+        m_index++;
     }
-    return m_index < m_entries.size();
+    return m_index < m_entries.size() && m_entries.size() > 0;
 }
 
 QString AndroidContentFileEngineIterator::currentFileName() const
 {
-    if (m_index <= 0 || m_index > m_entries.size())
+    if (!hasNext()) {
         return QString();
-    return m_entries.at(m_index - 1);
+    }
+    return m_entries.at(m_index);
+}
+
+void AndroidContentFileEngineIterator::fetchEntries() const
+{
+    QJNIObjectPrivate fileNames = m_safFileManager.callObjectMethod(
+        "listFileNames", "(Ljava/lang/String;)[Ljava/lang/String;",
+        QJNIObjectPrivate::fromString(path()).object());
+
+    if (!fileNames.isValid()) {
+        return;
+    }
+
+    QJNIEnvironmentPrivate env;
+    const jsize length = env->GetArrayLength(static_cast<jarray>(fileNames.object()));
+    for (int i = 0; i < length; ++i) {
+        QJNIObjectPrivate elem(
+            env->GetObjectArrayElement(static_cast<jobjectArray>(fileNames.object()), i));
+        m_entries << elem.toString();
+    }
 }
