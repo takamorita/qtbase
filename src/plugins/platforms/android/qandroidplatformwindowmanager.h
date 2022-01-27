@@ -26,6 +26,9 @@ public:
      * @param geometry of window to be managed, rect should be in native pixels
      */
     void updateGeometry(const QRect &rect);
+    void raiseRealWindow();
+    void lowerRealWindow();
+    QAndroidPlatformWindow *realWindow() { return m_realWindow; }
 
 protected:
     void resizeEvent(QResizeEvent *event) override;

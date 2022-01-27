@@ -218,6 +218,15 @@ void QAndroidPlatformScreen::raise(QAndroidPlatformWindow *window)
     if (window->parent() && window->isRaster())
         return;
 
+    // if the window being raised is the window manager, we just prompt the real window to be
+    // raised, and then this gets handled automatically
+    QAndroidPlatformWindowManager *wm =
+        dynamic_cast<QAndroidPlatformWindowManager *>(window->window());
+    if (wm) {
+        wm->raiseRealWindow();
+        return;
+    }
+
     int index = m_windowStack.indexOf(window);
     if (index <= 0)
         return;
@@ -237,6 +246,15 @@ void QAndroidPlatformScreen::lower(QAndroidPlatformWindow *window)
 {
     if (window->parent() && window->isRaster())
         return;
+
+    // if the window being lowered is the window manager, we just prompt the real window to be
+    // lowered, and then this gets handled automatically
+    QAndroidPlatformWindowManager *wm =
+        dynamic_cast<QAndroidPlatformWindowManager *>(window->window());
+    if (wm) {
+        wm->lowerRealWindow();
+        return;
+    }
 
     int index = m_windowStack.indexOf(window);
     if (index == -1)
@@ -265,7 +283,6 @@ void QAndroidPlatformScreen::lower(QAndroidPlatformWindow *window)
     QWindowSystemInterface::handleWindowActivated(w);
     topWindowChanged(w);
 }
-
 
 void QAndroidPlatformScreen::setWindowGeometry(QAndroidPlatformWindow *window, const QRect &rect)
 {

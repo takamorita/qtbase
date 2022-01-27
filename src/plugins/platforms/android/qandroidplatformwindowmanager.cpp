@@ -43,6 +43,16 @@ void QAndroidPlatformWindowManager::updateGeometry(const QRect &rect)
     resize(QHighDpi::toNativePixels(geometry().size(), this));
 }
 
+void QAndroidPlatformWindowManager::raiseRealWindow()
+{
+    m_realWindow->raise();
+}
+
+void QAndroidPlatformWindowManager::lowerRealWindow()
+{
+    m_realWindow->lower();
+}
+
 void QAndroidPlatformWindowManager::mousePressEvent(QMouseEvent *event)
 {
     m_startingPoint = event->globalPos();

@@ -46,11 +46,13 @@
 #include "androidjnimain.h"
 #include "qandroidplatformintegration.h"
 #include "qandroidplatformwindow.h"
+#include "qandroidplatformwindowmanager.h"
 
 #include <qpa/qwindowsysteminterface.h>
 #include <QTouchEvent>
 #include <QPointer>
 
+#include <private/qguiapplication_p.h>
 #include <QGuiApplication>
 #include <QDebug>
 #include <QtMath>
@@ -134,6 +136,38 @@ namespace QtAndroidInput
                                                   anchor.x(), anchor.y(), rtl);
     }
 
+    static void checkAndSetTopLevelWindow(QWindow *window)
+    {
+        QMetaObject::invokeMethod(qApp, [window]() mutable {
+            QWindow *focusWindow = QGuiApplication::focusWindow();
+            if (focusWindow == window
+                || (window && window->flags() & Qt::WindowDoesNotAcceptFocus)) {
+                return;
+            }
+
+            // NOTE: Apparently, Qt expects Popups to be on top and have focus. If we move focus
+            // popup should be closed (see notifyActiveWindowChange). So we close the popup first if
+            // some other window is clicked. Otherwise Qt goes in an undefined state. I'm not 100%
+            // sure though.
+            if (focusWindow
+                && (focusWindow->type() == Qt::Popup || focusWindow->type() == Qt::ToolTip)) {
+                focusWindow->hide();
+            }
+
+            QAndroidPlatformWindowManager *wm =
+                dynamic_cast<QAndroidPlatformWindowManager *>(window);
+            if (wm) {
+                // check if the window managed by this manager is blocked by a modal
+                // dialog (because a window manager won't be blocked)
+                window = wm->realWindow()->window();
+            }
+            if (window && !QGuiApplicationPrivate::instance()->isWindowBlocked(window)) {
+                window->raise();
+                QWindowSystemInterface::handleWindowActivated(window, Qt::ActiveWindowFocusReason);
+            }
+        });
+    }
+
     static void mouseDown(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/,
                           jint x, jint y, jint modifier, jint actionButton)
     {
@@ -148,6 +182,7 @@ namespace QtAndroidInput
             localPos = platformWindow ? platformWindow->mapFromGlobal(globalPos) : globalPos;
         }
         m_mouseGrabber = tlw;
+        checkAndSetTopLevelWindow(m_mouseGrabber);
         // NOTE: mapping between MotionEvent's BUTTON states and Qt seem consistent
         m_mouseActionButton = actionButton;
         QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
@@ -259,7 +294,7 @@ namespace QtAndroidInput
         m_touchPoints.clear();
     }
 
-    static void touchAdd(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint id, jint action, jboolean /*primary*/, jint x, jint y,
+    static void touchAdd(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint id, jint action, jboolean primary, jint x, jint y,
         jfloat major, jfloat minor, jfloat rotation, jfloat pressure)
     {
         Qt::TouchPointState state = Qt::TouchPointStationary;
@@ -296,6 +331,13 @@ namespace QtAndroidInput
             QAndroidInputContext *inputContext = QAndroidInputContext::androidInputContext();
             if (inputContext && qGuiApp)
                 QMetaObject::invokeMethod(inputContext, "touchDown", Q_ARG(int, x), Q_ARG(int, y));
+
+            // if the touchpoint is the first one, the window which received it should be the top
+            // level
+            if (primary) {
+                checkAndSetTopLevelWindow(
+                    QtAndroid::topLevelWindowAt(touchPoint.area.center().toPoint()));
+            }
         }
     }
 
@@ -383,6 +425,7 @@ namespace QtAndroidInput
             break;
         case AMOTION_EVENT_ACTION_DOWN:
             m_mouseGrabber = tlw;
+            checkAndSetTopLevelWindow(m_mouseGrabber);
             // fall through
         case AMOTION_EVENT_ACTION_MOVE:
             if (!buttonState)
