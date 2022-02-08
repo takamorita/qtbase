@@ -9,7 +9,7 @@
 
 // In HighDPI
 static const int paddingTop = 25;
-static const int paddingLBR = 3; // left, bottom and right
+static const int paddingLBR = 6; // left, bottom and right
 
 QAndroidPlatformWindowManager::QAndroidPlatformWindowManager(QAndroidPlatformWindow *window)
     : QWindow(window->window()->parent())
@@ -147,6 +147,11 @@ void QAndroidPlatformWindowManager::repaint()
 
     QPainter painter(m_backingStore->paintDevice());
     painter.fillRect(0, 0, childGeometry.width(), childGeometry.height(), Qt::white);
+    QPen pen(Qt::black);
+    pen.setWidth(6);
+    painter.setPen(pen);
+    painter.drawRect(0, 0, childGeometry.width(), childGeometry.height());
+
     m_backingStore->endPaint();
 
     // m_backingStore->toImage().save(QString("/data/data/org.krita/files/%1.png").arg(this->objectName()));
