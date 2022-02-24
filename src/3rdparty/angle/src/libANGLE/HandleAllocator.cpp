@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <limits>
 
+#include <limits>
+
 #include "common/debug.h"
 
 namespace gl
