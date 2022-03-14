@@ -44,6 +44,8 @@
 #include <qpa/qplatformbackingstore.h>
 #include <qpa/qwindowsysteminterface.h>
 
+class QAndroidPlatformWindow;
+
 QT_BEGIN_NAMESPACE
 
 class QAndroidPlatformBackingStore : public QPlatformBackingStore
@@ -58,6 +60,7 @@ public:
 protected:
     QImage m_image;
     bool m_backingStoreSet = false;
+    QAndroidPlatformWindow *m_platformWindow {nullptr};
 };
 
 QT_END_NAMESPACE

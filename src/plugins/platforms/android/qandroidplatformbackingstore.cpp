@@ -49,8 +49,10 @@ QT_BEGIN_NAMESPACE
 QAndroidPlatformBackingStore::QAndroidPlatformBackingStore(QWindow *window)
     : QPlatformBackingStore(window)
 {
-    if (window->handle())
+    if (window->handle()) {
+        m_platformWindow = static_cast<QAndroidPlatformWindow *>(window->handle());
         setBackingStore(window);
+    }
 }
 
 QPaintDevice *QAndroidPlatformBackingStore::paintDevice()
@@ -61,12 +63,15 @@ QPaintDevice *QAndroidPlatformBackingStore::paintDevice()
 
 void QAndroidPlatformBackingStore::flush(QWindow *window, const QRegion &region, const QPoint &offset)
 {
+    Q_ASSERT(window);
     Q_UNUSED(offset);
 
-    if (!m_backingStoreSet)
-        setBackingStore(window);
+    QAndroidPlatformWindow *platformWindow = static_cast<QAndroidPlatformWindow *>(window->handle());
 
-    (static_cast<QAndroidPlatformWindow *>(window->handle()))->repaint(region);
+    if (!m_backingStoreSet || (m_platformWindow != platformWindow)) {
+        setBackingStore(window);
+    }
+    platformWindow->repaint(region);
 }
 
 void QAndroidPlatformBackingStore::resize(const QSize &size, const QRegion &staticContents)
