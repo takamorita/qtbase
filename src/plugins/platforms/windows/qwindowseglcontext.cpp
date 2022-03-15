@@ -200,12 +200,17 @@ QWindowsEGLStaticContext::QWindowsEGLStaticContext(EGLDisplay display)
     : m_display(display),
       m_hasSRGBColorSpaceSupport(false),
       m_hasSCRGBColorSpaceSupport(false),
-      m_hasBt2020PQColorSpaceSupport(false)
+      m_hasBt2020PQColorSpaceSupport(false),
+      m_hasPixelFormatFloatSupport(false)
 {
     const char *eglExtensions = libEGL.eglQueryString(display, EGL_EXTENSIONS);
     m_hasSRGBColorSpaceSupport = strstr(eglExtensions, "EGL_KHR_gl_colorspace") != nullptr;
     m_hasSCRGBColorSpaceSupport = strstr(eglExtensions, "EGL_EXT_gl_colorspace_scrgb_linear") != nullptr;
     m_hasBt2020PQColorSpaceSupport = strstr(eglExtensions, "EGL_EXT_gl_colorspace_bt2020_pq") != nullptr;
+    m_hasPixelFormatFloatSupport = strstr(eglExtensions, "EGL_EXT_pixel_format_float") != nullptr;
+    if (m_hasSCRGBColorSpaceSupport && !m_hasPixelFormatFloatSupport) {
+        qWarning("EGL: EGL_EXT_gl_colorspace_scrgb_linear supported but EGL_EXT_pixel_format_float not available!");
+    }
 }
 
 bool QWindowsEGLStaticContext::initializeAngle(QWindowsOpenGLTester::Renderers preferredType, HDC dc,
@@ -910,6 +915,18 @@ EGLConfig QWindowsEGLContext::chooseConfig(const QSurfaceFormat &format)
     configureAttributes.append(EGL_WINDOW_BIT);
     configureAttributes.append(EGL_RENDERABLE_TYPE);
     configureAttributes.append(EGL_OPENGL_ES2_BIT);
+    if (format.colorSpace() == QSurfaceFormat::scRGBColorSpace) {
+        if (m_staticContext->hasPixelFormatFloatSupport()) {
+#if defined(QT_OPENGL_ES_2_ANGLE) || defined(QT_OPENGL_DYNAMIC)
+            configureAttributes.append(EGL_COLOR_COMPONENT_TYPE_EXT);
+            configureAttributes.append(EGL_COLOR_COMPONENT_TYPE_FLOAT_EXT);
+#else
+            qWarning("EGL: scRGB requested but we are not using ANGLE!");
+#endif
+        } else {
+            qWarning("EGL: scRGB requested but EGL_EXT_pixel_format_float not available!");
+        }
+    }
     configureAttributes.append(EGL_NONE);
 
     EGLDisplay display = m_staticContext->display();
