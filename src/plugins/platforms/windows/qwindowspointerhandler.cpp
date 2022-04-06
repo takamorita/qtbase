@@ -659,13 +659,25 @@ bool QWindowsPointerHandler::translatePenEvent(QWindow *window, HWND hwnd, QtWin
         // The local coordinates may fall outside the window.
         // Wait until the next update to send the enter event.
         m_needsEnterOnPointerUpdate = true;
+        qCDebug(lcQpaEvents) << "WM_POINTERENTER received, m_windowUnderPointer:" << window;
         break;
     }
     case WM_POINTERLEAVE:
         if (m_windowUnderPointer && m_windowUnderPointer == m_currentWindow) {
-            QWindowSystemInterface::handleLeaveEvent(m_windowUnderPointer);
-            m_windowUnderPointer = nullptr;
-            m_currentWindow = nullptr;
+            QWindowsWindow *platformWindow = static_cast<QWindowsWindow *>(window->handle());
+            const bool hasCapture = platformWindow->hasMouseCapture();
+            if (!hasCapture) {
+                qCDebug(lcQpaEvents) << "Leaving window " << m_windowUnderPointer << "(WM_POINTERLEAVE)";
+                QWindowSystemInterface::handleLeaveEvent(m_windowUnderPointer);
+                m_windowUnderPointer = nullptr;
+                m_currentWindow = nullptr;
+                // Flush to make sure the Leave event gets processed before
+                // we we potentially get more mouse events, so that Qt can
+                // correctly generate a new Enter event for them.
+                QWindowSystemInterface::flushWindowSystemEvents();
+            } else {
+                qCDebug(lcQpaEvents) << "WM_POINTERLEAVE blocked from sending Leave event due to existing mouse capture";
+            }
         }
         QWindowSystemInterface::handleTabletLeaveProximityEvent(device, type, sourceDevice);
         break;
@@ -684,10 +696,15 @@ bool QWindowsPointerHandler::translatePenEvent(QWindow *window, HWND hwnd, QtWin
                 // make sure we subscribe to leave events for this window
                 trackLeave(hwnd);
 
+                qCDebug(lcQpaEvents) << "Entering window " << window << "(WM_POINTERDOWN / WM_POINTERUP / WM_POINTERUPDATE)";
                 QWindowSystemInterface::handleEnterEvent(window, localPos, globalPos);
                 m_currentWindow = window;
                 if (QWindowsWindow *wumPlatformWindow = QWindowsWindow::windowsWindowOf(target))
                     wumPlatformWindow->applyCursor();
+                // Make sure the Enter event is processed before sending tablet
+                // events. Without this, sometimes the tablet events reaches
+                // the widget before the Enter event For unknown reasons.
+                QWindowSystemInterface::flushWindowSystemEvents();
             }
         }
         const Qt::KeyboardModifiers keyModifiers = QWindowsKeyMapper::queryKeyboardModifiers();
