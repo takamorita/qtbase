@@ -167,7 +167,7 @@
             "headers": "zlib.h",
             "sources": [
                 { "libs": "-lzdll", "condition": "config.msvc" },
-                { "libs": "-lzlib", "condition": "config.msvc" },
+                { "libs": "-lzlib", "condition": "config.win32" },
                 { "libs": "-lz", "condition": "!config.msvc" },
                 { "libs": "-s USE_ZLIB=1", "condition": "config.wasm" }
             ]
