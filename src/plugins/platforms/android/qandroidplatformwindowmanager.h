@@ -30,6 +30,22 @@ public:
     void lowerRealWindow();
     QAndroidPlatformWindow *realWindow() { return m_realWindow; }
 
+    /**
+     * return true of the window type needs a window manager.
+     */
+    static bool needsWindowManager(QWindow *window)
+    {
+        return ((window->type() == Qt::Dialog || window->type() == Qt::Tool)
+                && (window->flags() & Qt::FramelessWindowHint) == 0);
+    }
+
+    /**
+     * Returns true if point is in the window manager bounds, but not in the bounds of its
+     * child/real window. If the point is in native units, inNativeUnits should be set to true for
+     * valid calulcations.
+     */
+    bool contains(QPoint point, bool inNativeUnits = false);
+
 protected:
     void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;

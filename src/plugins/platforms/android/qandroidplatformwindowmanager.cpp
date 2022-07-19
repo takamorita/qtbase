@@ -53,6 +53,17 @@ void QAndroidPlatformWindowManager::lowerRealWindow()
     m_realWindow->lower();
 }
 
+bool QAndroidPlatformWindowManager::contains(QPoint point, bool inNativeUnits)
+{
+    if (inNativeUnits) {
+        point = QHighDpi::fromNativePixels(point, this);
+    }
+    const QRegion wmGeom = geometry();
+    const QRegion childGeom = m_realWindow->window()->geometry();
+
+    return wmGeom.subtracted(childGeom).contains(point);
+}
+
 void QAndroidPlatformWindowManager::mousePressEvent(QMouseEvent *event)
 {
     m_startingPoint = event->globalPos();

@@ -139,9 +139,20 @@ QWindow *QAndroidPlatformScreen::topLevelAt(const QPoint &p) const
     // These are the types of widgets which are usually kept on top by the
     // compositor. But since there is none for SurfaceView, we try our best to
     // give them the first preference.
-    for (QAndroidPlatformWindow *w : m_windowStack) {
-        if (isPopup(w) && w->geometry().contains(p, false) && w->window()->isVisible()) {
-            return w->window();
+    for (QAndroidPlatformWindow *platformWindow : m_windowStack) {
+        if (isPopup(platformWindow) && platformWindow->geometry().contains(p, false)
+            && platformWindow->window()->isVisible()) {
+            return platformWindow->window();
+        }
+
+        if (platformWindow->window()->isModal() && platformWindow->window()->isVisible()) {
+            // check if the platformWindow doesn't have a window manager and if it does, then check
+            // if the point p isn't in the bounds of window manager, if it is, then we should just
+            // let it (the window manager) handle it.
+            if (!m_windowManagers.contains(platformWindow->winId())
+                || !m_windowManagers[platformWindow->winId()]->contains(p, true)) {
+                return platformWindow->window();
+            }
         }
     }
     for (QAndroidPlatformWindow *w : m_windowStack) {
@@ -166,8 +177,7 @@ void QAndroidPlatformScreen::addWindow(QAndroidPlatformWindow *window)
     if (window->parent() && window->isRaster())
         return;
 
-    if ((window->window()->type() == Qt::Dialog || window->window()->type() == Qt::Tool)
-        && (window->window()->flags() & Qt::FramelessWindowHint) == 0) {
+    if (QAndroidPlatformWindowManager::needsWindowManager(window->window())) {
         // we will manage memory ourselves, because our parent is always
         // MainWindow
         QAndroidPlatformWindowManager *wm = new QAndroidPlatformWindowManager(window);
