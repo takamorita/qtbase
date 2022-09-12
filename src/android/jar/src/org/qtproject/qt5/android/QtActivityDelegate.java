@@ -649,7 +649,7 @@ public class QtActivityDelegate
                                               + "\tQT_ANDROID_FONTS_SERIF=Droid Serif"
                                               + "\tNECESSITAS_API_LEVEL=" + necessitasApiLevel
                                               + "\tHOME=" + m_activity.getFilesDir().getAbsolutePath()
-                                              + "\tTMPDIR=" + m_activity.getFilesDir().getAbsolutePath();
+                                              + "\tTMPDIR=" + m_activity.getCacheDir().getAbsolutePath();
 
         additionalEnvironmentVariables += "\tQT_ANDROID_FONTS=Roboto;Droid Sans;Droid Sans Fallback";
 
