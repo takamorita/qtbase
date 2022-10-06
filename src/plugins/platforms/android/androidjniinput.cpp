@@ -138,34 +138,29 @@ namespace QtAndroidInput
 
     static void checkAndSetTopLevelWindow(QWindow *window)
     {
-        QMetaObject::invokeMethod(qApp, [window]() mutable {
-            QWindow *focusWindow = QGuiApplication::focusWindow();
-            if (focusWindow == window
-                || (window && window->flags() & Qt::WindowDoesNotAcceptFocus)) {
-                return;
-            }
+        QWindow *focusWindow = QGuiApplication::focusWindow();
+        if (focusWindow == window || (window && window->flags() & Qt::WindowDoesNotAcceptFocus)) {
+            return;
+        }
 
-            // NOTE: Apparently, Qt expects Popups to be on top and have focus. If we move focus
-            // popup should be closed (see notifyActiveWindowChange). So we close the popup first if
-            // some other window is clicked. Otherwise Qt goes in an undefined state. I'm not 100%
-            // sure though.
-            if (focusWindow
-                && (focusWindow->type() == Qt::Popup || focusWindow->type() == Qt::ToolTip)) {
-                focusWindow->hide();
-            }
+        // NOTE: Apparently, Qt expects Popups to be on top and have focus. If we move focus popup
+        // should be closed (see notifyActiveWindowChange). So we close the popup first if some
+        // other window is clicked. Otherwise Qt goes in an undefined state. I'm not 100% sure
+        // though.
+        if (focusWindow && (focusWindow->type() == Qt::Popup || focusWindow->type() == Qt::ToolTip)) {
+            focusWindow->hide();
+        }
 
-            QAndroidPlatformWindowManager *wm =
-                dynamic_cast<QAndroidPlatformWindowManager *>(window);
-            if (wm) {
-                // check if the window managed by this manager is blocked by a modal
-                // dialog (because a window manager won't be blocked)
-                window = wm->realWindow()->window();
-            }
-            if (window && !QGuiApplicationPrivate::instance()->isWindowBlocked(window)) {
-                window->raise();
-                QWindowSystemInterface::handleWindowActivated(window, Qt::ActiveWindowFocusReason);
-            }
-        });
+        QAndroidPlatformWindowManager *wm = dynamic_cast<QAndroidPlatformWindowManager *>(window);
+        if (wm) {
+            // check if the window managed by this manager is blocked by a modal
+            // dialog (because a window manager won't be blocked)
+            window = wm->realWindow()->window();
+        }
+        if (window && !QGuiApplicationPrivate::instance()->isWindowBlocked(window)) {
+            window->raise();
+            QWindowSystemInterface::handleWindowActivated(window, Qt::ActiveWindowFocusReason);
+        }
     }
 
     static void mouseDown(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/,
