@@ -85,6 +85,8 @@ namespace QtAndroid
     jobject assets();
     AAssetManager *assetManager();
     jclass applicationClass();
+    jclass inputDispatcherClass();
+    jfieldID motionEventNativePtr();
     jobject activity();
     jobject service();
 

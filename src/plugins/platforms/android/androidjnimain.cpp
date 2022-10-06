@@ -83,6 +83,8 @@ static jmethodID m_createSurfaceMethodID = nullptr;
 static jobject m_serviceObject = nullptr;
 static jmethodID m_setSurfaceGeometryMethodID = nullptr;
 static jmethodID m_destroySurfaceMethodID = nullptr;
+static jclass m_inputDispatcherClass = nullptr;
+static jfieldID m_motionEventNativePtrField;
 
 static int m_pendingApplicationState = -1;
 static QBasicMutex m_platformMutex;
@@ -193,6 +195,16 @@ namespace QtAndroid
     jclass applicationClass()
     {
         return m_applicationClass;
+    }
+
+    jclass inputDispatcherClass()
+    {
+        return m_inputDispatcherClass;
+    }
+
+    jfieldID motionEventNativePtr()
+    {
+        return m_motionEventNativePtrField;
     }
 
     jobject activity()
@@ -905,6 +917,12 @@ static int registerNatives(JNIEnv *env)
                              m_bitmapDrawableClass,
                              "<init>",
                              "(Landroid/content/res/Resources;Landroid/graphics/Bitmap;)V");
+
+        FIND_AND_CHECK_CLASS("org/qtproject/qt5/android/QtInputEventDispatcher");
+        m_inputDispatcherClass = static_cast<jclass>(env->NewGlobalRef(clazz));
+
+        FIND_AND_CHECK_CLASS("android/view/MotionEvent");
+        GET_AND_CHECK_FIELD(m_motionEventNativePtrField, clazz, "mNativePtr", "J");
     }
 
     return JNI_TRUE;

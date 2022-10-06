@@ -47,6 +47,7 @@
 #include "qandroidplatformintegration.h"
 #include "qandroidplatformwindow.h"
 #include "qandroidplatformwindowmanager.h"
+#include "MotionEventWrapper.h"
 
 #include <qpa/qwindowsysteminterface.h>
 #include <QTouchEvent>
@@ -68,6 +69,8 @@ namespace QtAndroidInput
     static QRect m_softwareKeyboardRect;
 
     static QList<QWindowSystemInterface::TouchPoint> m_touchPoints;
+    static QHash<int, QPointF> m_lastTouchPointsPos;
+    static QPoint m_mouseDownPos;
 
     static QPointer<QWindow> m_mouseGrabber;
     static int m_mouseActionButton;
@@ -148,7 +151,8 @@ namespace QtAndroidInput
         // other window is clicked. Otherwise Qt goes in an undefined state. I'm not 100% sure
         // though.
         if (focusWindow && (focusWindow->type() == Qt::Popup || focusWindow->type() == Qt::ToolTip)) {
-            focusWindow->hide();
+            QMetaObject::invokeMethod(
+                qApp, [focusWindow]() { focusWindow->hide(); }, Qt::BlockingQueuedConnection);
         }
 
         QAndroidPlatformWindowManager *wm = dynamic_cast<QAndroidPlatformWindowManager *>(window);
@@ -158,13 +162,13 @@ namespace QtAndroidInput
             window = wm->realWindow()->window();
         }
         if (window && !QGuiApplicationPrivate::instance()->isWindowBlocked(window)) {
-            window->raise();
+            QMetaObject::invokeMethod(
+                qApp, [window]() { window->raise(); }, Qt::BlockingQueuedConnection);
             QWindowSystemInterface::handleWindowActivated(window, Qt::ActiveWindowFocusReason);
         }
     }
 
-    static void mouseDown(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/,
-                          jint x, jint y, jint modifier, jint actionButton)
+    static void mouseDown(float x, float y, jint modifier, jint actionButton)
     {
         if (m_ignoreMouseEvents)
             return;
@@ -186,7 +190,7 @@ namespace QtAndroidInput
                                                  mapAndroidModifiers(modifier));
     }
 
-    static void mouseUp(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint x, jint y, jint modifiers)
+    static void mouseUp(float x, float y, jint modifiers)
     {
         QPoint globalPos(x,y);
         QWindow *tlw = m_mouseGrabber.data();
@@ -206,7 +210,7 @@ namespace QtAndroidInput
         m_mouseGrabber = 0;
     }
 
-    static void mouseMove(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint x, jint y, jint modifier)
+    static void mouseMove(float x, float y, jint modifier)
     {
         if (m_ignoreMouseEvents)
             return;
@@ -226,7 +230,7 @@ namespace QtAndroidInput
                                                  Qt::NoButton, QEvent::MouseMove, mapAndroidModifiers(modifier));
     }
 
-    static void mouseWheel(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint x, jint y, jfloat hdelta, jfloat vdelta)
+    static void mouseWheel(int x, int y, float hdelta, float vdelta)
     {
         if (m_ignoreMouseEvents)
             return;
@@ -284,38 +288,23 @@ namespace QtAndroidInput
                                                  QEvent::MouseButtonRelease);
     }
 
-    static void touchBegin(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/)
+    static void touchBegin()
     {
         m_touchPoints.clear();
     }
 
-    static void touchAdd(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint id, jint action, jboolean primary, jint x, jint y,
-        jfloat major, jfloat minor, jfloat rotation, jfloat pressure)
+    static void touchAdd(int id, Qt::TouchPointState state, bool primary, int x, int y,
+        float major, float minor, float rotation, float pressure)
     {
-        Qt::TouchPointState state = Qt::TouchPointStationary;
-        switch (action) {
-        case 0:
-            state = Qt::TouchPointPressed;
-            break;
-        case 1:
-            state = Qt::TouchPointMoved;
-            break;
-        case 2:
-            state = Qt::TouchPointStationary;
-            break;
-        case 3:
-            state = Qt::TouchPointReleased;
-            break;
-        }
-
         const int dw = desktopWidthPixels();
         const int dh = desktopHeightPixels();
         QWindowSystemInterface::TouchPoint touchPoint;
         touchPoint.id = id;
         touchPoint.pressure = pressure;
         touchPoint.rotation = qRadiansToDegrees(rotation);
-        touchPoint.normalPosition = QPointF(double(x / dw), double(y / dh));
+        touchPoint.normalPosition = QPointF(double(x) / dw, double(y) / dh);
         touchPoint.state = state;
+
         touchPoint.area = QRectF(x - double(minor),
                                  y - double(major),
                                  double(minor * 2),
@@ -336,7 +325,7 @@ namespace QtAndroidInput
         }
     }
 
-    static void touchEnd(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint action)
+    static void touchEnd(int action)
     {
         if (m_touchPoints.isEmpty())
             return;
@@ -368,9 +357,13 @@ namespace QtAndroidInput
             QWindowSystemInterface::handleTouchEvent(window, touchDevice, m_touchPoints);
             break;
         }
+
+        if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
+            m_lastTouchPointsPos.clear();
+        }
     }
 
-    static bool isTabletEventSupported(JNIEnv */*env*/, jobject /*thiz*/)
+    static bool isTabletEventSupported()
     {
 #if QT_CONFIG(tabletevent)
         return true;
@@ -379,9 +372,9 @@ namespace QtAndroidInput
 #endif // QT_CONFIG(tabletevent)
     }
 
-    static void tabletEvent(JNIEnv */*env*/, jobject /*thiz*/, jint /*winId*/, jint deviceId, jlong time, jint action,
-        jint pointerType, jint buttonState, jfloat x, jfloat y, jfloat pressure, jfloat tiltX, jfloat tiltY, jfloat rotation,
-        jint modifiers)
+    static void tabletEvent(int deviceId, long time, int action, int pointerType, int buttonState,
+                            float x, float y, float pressure, float tiltX, float tiltY,
+                            float rotation, int modifiers)
     {
 #if QT_CONFIG(tabletevent)
         QPointF globalPosF(x, y);
@@ -397,21 +390,6 @@ namespace QtAndroidInput
             localPos = platformWindow ? platformWindow->mapFromGlobal(globalPos) : globalPosF;
         }
 
-        // Galaxy Note with plain Android:
-        // 0 1 0    stylus press
-        // 2 1 0    stylus drag
-        // 1 1 0    stylus release
-        // 0 1 2    stylus press with side-button held
-        // 2 1 2    stylus drag with side-button held
-        // 1 1 2    stylus release with side-button held
-        // Galaxy Note 4 with Samsung firmware:
-        // 0 1 0    stylus press
-        // 2 1 0    stylus drag
-        // 1 1 0    stylus release
-        // 211 1 2  stylus press with side-button held
-        // 213 1 2  stylus drag with side-button held
-        // 212 1 2  stylus release with side-button held
-        // when action == ACTION_UP (1) it's a release; otherwise we say which button is pressed
         Qt::MouseButtons buttons = Qt::NoButton;
         switch (action) {
         case AMOTION_EVENT_ACTION_UP:
@@ -443,6 +421,155 @@ namespace QtAndroidInput
             localPos, globalPosF, QTabletEvent::Stylus, pointerType,
             buttons, pressure, tiltX, tiltY, 0., rotation, 0, deviceId, mapAndroidModifiers(modifiers));
 #endif // QT_CONFIG(tabletevent)
+    }
+
+    static AInputEvent *getMotionEventFromJava(JNIEnv *env, jobject motionEventJava)
+    {
+        // From AOSP's AMotionEvent implementation
+        return reinterpret_cast<AInputEvent *>(
+            env->GetLongField(motionEventJava, QtAndroid::motionEventNativePtr()));
+    }
+
+    static QTabletEvent::PointerType getPointerType(int toolType)
+    {
+        if (toolType == AMOTION_EVENT_TOOL_TYPE_STYLUS) {
+            return QTabletEvent::Pen;
+        } else if (toolType == AMOTION_EVENT_TOOL_TYPE_ERASER) {
+            return QTabletEvent::Eraser;
+        }
+        return QTabletEvent::UnknownPointer;
+    }
+
+    static Qt::TouchPointState getTouchPointStateFromAction(const MotionEventWrapper &event,
+                                                            int pointerIndex)
+    {
+        int actionMasked = event.getActionMasked();
+        int actionIndex = event.getActionIndex();
+
+        if (actionMasked == AMOTION_EVENT_ACTION_DOWN
+            || (actionMasked == AMOTION_EVENT_ACTION_POINTER_DOWN && pointerIndex == actionIndex)) {
+            return Qt::TouchPointPressed;
+        } else if (actionMasked == AMOTION_EVENT_ACTION_UP
+                   || (actionMasked == AMOTION_EVENT_ACTION_POINTER_UP
+                       && pointerIndex == actionIndex)) {
+            return Qt::TouchPointReleased;
+        } else {
+            const int dw = desktopWidthPixels();
+            const int dh = desktopHeightPixels();
+
+            const int id = event.getPointerId(pointerIndex);
+            QPointF lastNormalPosition;
+            if (m_lastTouchPointsPos.contains(id)) {
+                lastNormalPosition = m_lastTouchPointsPos[id];
+            }
+            const QPointF currentNormalPosition =
+                QPointF(double(event.getX()) / dw, double(event.getX()) / dh);
+
+            m_lastTouchPointsPos[id] = currentNormalPosition;
+
+            return (currentNormalPosition == lastNormalPosition) ? Qt::TouchPointStationary
+                                                                 : Qt::TouchPointMoved;
+        }
+    }
+
+    static void dispatchMotionEvent(JNIEnv *env, jobject /*thiz*/, jint /*winId*/,
+                                    jboolean isTouchEvent, jobject motionEventJava)
+    {
+        static const bool tabletEventSupported = isTabletEventSupported();
+
+        AInputEvent *motionEvent = getMotionEventFromJava(env, motionEventJava);
+        MotionEventWrapper ev(motionEvent);
+        if (isTouchEvent) {
+            const QTabletEvent::PointerType pointerType = getPointerType(ev.getToolType(0));
+            if (tabletEventSupported && pointerType != QTabletEvent::UnknownPointer) {
+                const size_t historySize = ev.getHistorySize();
+                for (size_t historicalIndex = 0; historicalIndex < historySize; ++historicalIndex) {
+                    const float tiltRot =
+                        ev.getHistoricalAxisValue(AMOTION_EVENT_AXIS_TILT, 0, historicalIndex);
+                    const float orientation = ev.getHistoricalAxisValue(
+                        AMOTION_EVENT_AXIS_ORIENTATION, 0, historicalIndex);
+
+                    const float tiltX = qRadiansToDegrees(-sin(orientation) * tiltRot);
+                    const float tiltY = qRadiansToDegrees(cos(orientation) * tiltRot);
+
+                    const float orientationDegrees = qRadiansToDegrees(orientation);
+
+                    tabletEvent(ev.getDeviceId(), ev.getHistoricalEventTimeMs(historicalIndex),
+                                ev.getActionMasked(), pointerType, ev.getButtonState(),
+                                ev.getHistoricalX(historicalIndex),
+                                ev.getHistoricalY(historicalIndex),
+                                ev.getHistoricalPressure(historicalIndex), tiltX, tiltY,
+                                orientationDegrees, ev.getMetaState());
+                }
+
+                const float tiltRot = ev.getAxisValue(AMOTION_EVENT_AXIS_TILT);
+                const float orientation = ev.getAxisValue(AMOTION_EVENT_AXIS_ORIENTATION);
+
+                const float tiltX = qRadiansToDegrees(-sin(orientation) * tiltRot);
+                const float tiltY = qRadiansToDegrees(cos(orientation) * tiltRot);
+
+                const float orientationDegrees = qRadiansToDegrees(orientation);
+
+                tabletEvent(ev.getDeviceId(), ev.getEventTimeMs(), ev.getActionMasked(),
+                            pointerType, ev.getButtonState(), ev.getX(), ev.getY(),
+                            ev.getPressure(), tiltX, tiltY, orientationDegrees, ev.getMetaState());
+            } else {
+                const int historySize = ev.getHistorySize();
+                // batched ones
+                for (int historicalIndex = 0; historicalIndex < historySize; historicalIndex++) {
+                    touchBegin();
+                    for (size_t i = 0; i < ev.getPointerCount(); ++i) {
+                        touchAdd(ev.getPointerId(i), getTouchPointStateFromAction(ev, i), i == 0,
+                                 (int)ev.getHistoricalX(i, historicalIndex),
+                                 (int)ev.getHistoricalY(i, historicalIndex),
+                                 ev.getHistoricalTouchMajor(i, historicalIndex),
+                                 ev.getHistoricalTouchMinor(i, historicalIndex),
+                                 ev.getHistoricalOrientation(i, historicalIndex),
+                                 ev.getHistoricalPressure(i, historicalIndex));
+                    }
+                    touchEnd(ev.getAction());
+                }
+                touchBegin();
+                for (size_t i = 0; i < ev.getPointerCount(); ++i) {
+                    touchAdd(ev.getPointerId(i), getTouchPointStateFromAction(ev, i), i == 0,
+                             (int)ev.getX(i), (int)ev.getY(i), ev.getTouchMajor(i),
+                             ev.getTouchMinor(i), ev.getOrientation(i), ev.getPressure(i));
+                }
+                touchEnd(ev.getAction());
+            }
+        } else {
+            switch (ev.getActionMasked()) {
+            case AMOTION_EVENT_ACTION_UP:
+                mouseUp((int)ev.getX(), (int)ev.getY(), ev.getMetaState());
+                break;
+
+            case AMOTION_EVENT_ACTION_DOWN:
+                mouseDown((int)ev.getX(), (int)ev.getY(), ev.getMetaState(), ev.getButtonState());
+                m_mouseDownPos.rx() = (int)ev.getX();
+                m_mouseDownPos.ry() = (int)ev.getY();
+                break;
+
+            case AMOTION_EVENT_ACTION_HOVER_MOVE:
+            case AMOTION_EVENT_ACTION_MOVE:
+                if (ev.getToolType(0) == AMOTION_EVENT_TOOL_TYPE_MOUSE) {
+                    mouseMove((int)ev.getX(), (int)ev.getY(), ev.getMetaState());
+                } else {
+                    QPoint delta = QPoint(ev.getX(), ev.getY()) - m_mouseDownPos;
+                    if (fabs(delta.x()) > 5 || fabs(delta.y()) > 5) {
+                        mouseMove((int)ev.getX(), (int)ev.getY(), ev.getMetaState());
+                        m_mouseDownPos.rx() = (int)ev.getX();
+                        m_mouseDownPos.ry() = (int)ev.getY();
+                    }
+                }
+                break;
+
+            case AMOTION_EVENT_ACTION_SCROLL:
+                mouseWheel((int)ev.getX(), (int)ev.getY(),
+                           ev.getAxisValue(AMOTION_EVENT_AXIS_HSCROLL),
+                           ev.getAxisValue(AMOTION_EVENT_AXIS_VSCROLL));
+                break;
+            }
+        }
     }
 
     static int mapAndroidKey(int key)
@@ -935,35 +1062,37 @@ namespace QtAndroidInput
 
     }
 
-    static JNINativeMethod methods[] = {
-        {"touchBegin","(I)V",(void*)touchBegin},
-        {"touchAdd","(IIIZIIFFFF)V",(void*)touchAdd},
-        {"touchEnd","(II)V",(void*)touchEnd},
-        {"mouseDown", "(IIIII)V", (void *)mouseDown},
-        {"mouseUp", "(IIII)V", (void *)mouseUp},
-        {"mouseMove", "(IIII)V", (void *)mouseMove},
-        {"mouseWheel", "(IIIFF)V", (void *)mouseWheel},
-        {"longPress", "(III)V", (void *)longPress},
-        {"isTabletEventSupported", "()Z", (void *)isTabletEventSupported},
-        {"tabletEvent", "(IIJIIIFFFFFFI)V", (void *)tabletEvent},
+    const static JNINativeMethod inputDispatcherMethods[] = {
+        {"dispatchMotionEvent", "(IZLandroid/view/MotionEvent;)V", (void *)dispatchMotionEvent},
+        {"longPress", "(III)V", (void *)longPress}};
+
+    const static JNINativeMethod qtNativeMethods[] = {
         {"keyDown", "(IIIZ)V", (void *)keyDown},
         {"keyUp", "(IIIZ)V", (void *)keyUp},
         {"keyboardVisibilityChanged", "(Z)V", (void *)keyboardVisibilityChanged},
         {"keyboardGeometryChanged", "(IIII)V", (void *)keyboardGeometryChanged},
-        {"handleLocationChanged", "(III)V", (void *)handleLocationChanged}
-    };
+        {"handleLocationChanged", "(III)V", (void *)handleLocationChanged}};
 
     bool registerNatives(JNIEnv *env)
     {
         jclass appClass = QtAndroid::applicationClass();
+        if (env->RegisterNatives(appClass, qtNativeMethods,
+                                 sizeof(qtNativeMethods) / sizeof(qtNativeMethods[0]))
+            < 0) {
+            __android_log_print(ANDROID_LOG_FATAL, "Qt", "RegisterNatives failed");
+            return false;
+        }
 
-        if (env->RegisterNatives(appClass, methods, sizeof(methods) / sizeof(methods[0])) < 0) {
-            __android_log_print(ANDROID_LOG_FATAL,"Qt", "RegisterNatives failed");
+        jclass dispatcherClass = QtAndroid::inputDispatcherClass();
+        if (env->RegisterNatives(dispatcherClass, inputDispatcherMethods,
+                                 sizeof(inputDispatcherMethods) / sizeof(inputDispatcherMethods[0]))
+            < 0) {
+            __android_log_print(ANDROID_LOG_FATAL, "Qt", "RegisterNatives failed");
             return false;
         }
 
         return true;
     }
-}
+    } // namespace QtAndroidInput
 
 QT_END_NAMESPACE
