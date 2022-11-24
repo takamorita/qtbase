@@ -45,7 +45,9 @@
 
 #include <QtCore/qvector.h>
 #include <QtCore/qpoint.h>
+#include <QtCore/qrect.h>
 #include <QtCore/qhash.h>
+#include <QtCore/qobject.h>
 
 #include <wintab.h>
 
@@ -56,6 +58,7 @@ QT_BEGIN_NAMESPACE
 class QDebug;
 class QWindow;
 class QRect;
+class QScreen;
 
 struct QWindowsWinTab32DLL
 {
@@ -108,7 +111,7 @@ struct QWindowsTabletDeviceData
 QDebug operator<<(QDebug d, const QWindowsTabletDeviceData &t);
 #endif
 
-class QWindowsTabletSupport
+class QWindowsTabletSupport : public QObject
 {
     Q_DISABLE_COPY_MOVE(QWindowsTabletSupport)
 
@@ -141,9 +144,14 @@ public:
     int absoluteRange() const { return m_absoluteRange; }
     void setAbsoluteRange(int a) { m_absoluteRange = a; }
 
+private Q_SLOTS:
+    void slotPrimaryScreenChanged(QScreen *screen);
+    void slotScreenGeometryChanged();
+
 private:
     unsigned options() const;
     QWindowsTabletDeviceData tabletInit(qint64 uniqueId, UINT cursorType) const;
+    void updateEffectiveScreenGeometry();
 
     static QWindowsWinTab32DLL m_winTab32DLL;
     const HWND m_window;
@@ -154,6 +162,9 @@ private:
     int m_currentDevice = -1;
     Mode m_mode = PenMode;
     State m_state = PenUp;
+    QScreen *m_connectedScreen = 0;
+    QRect m_wintabScreenGeometry;
+    QRect m_effectiveScreenGeometry;
 };
 
 QT_END_NAMESPACE
