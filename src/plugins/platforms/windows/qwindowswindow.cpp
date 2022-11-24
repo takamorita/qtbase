@@ -3018,7 +3018,7 @@ void *QWindowsWindow::surface(void *nativeConfig, int *err)
 
     if (!m_surface) {
         if (QWindowsStaticOpenGLContext *staticOpenGLContext = QWindowsIntegration::staticOpenGLContext()) {
-            m_surface = staticOpenGLContext->createWindowSurface(m_data.hwnd, nativeConfig, m_format.colorSpace(), err);
+            m_surface = staticOpenGLContext->createWindowSurface(m_data.hwnd, nativeConfig,  window()->requestedFormat().colorSpace(), err);
         }
     }
 
