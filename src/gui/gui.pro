@@ -20,10 +20,10 @@ MODULE_PLUGIN_TYPES = \
     egldeviceintegrations
 
 # This is here only because the platform plugin is no module, obviously.
-qtConfig(angle) {
-    MODULE_AUX_INCLUDES = \
-        \$\$QT_MODULE_INCLUDE_BASE/QtANGLE
-}
+#qtConfig(angle) {
+#    MODULE_AUX_INCLUDES = \
+#        \$\$QT_MODULE_INCLUDE_BASE/QtANGLE
+#}
 
 # Code coverage with TestCocoon
 # The following is required as extra compilers use $$QMAKE_CXX instead of $(CXX).

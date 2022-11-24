@@ -105,7 +105,7 @@ void QWinRTEGLContext::initialize()
     HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, NULL, 0, featureLevels, 1,
                                    D3D11_SDK_VERSION, nullptr, nullptr, nullptr);
     EGLint deviceType = SUCCEEDED(hr) ? EGL_PLATFORM_ANGLE_DEVICE_TYPE_HARDWARE_ANGLE
-                                      : EGL_PLATFORM_ANGLE_DEVICE_TYPE_WARP_ANGLE;
+                                      : EGL_PLATFORM_ANGLE_DEVICE_TYPE_D3D_WARP_ANGLE;
 
     eglBindAPI(EGL_OPENGL_ES_API);
 
