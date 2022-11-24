@@ -43,6 +43,7 @@
 
 #include <QtCore/qdebug.h>
 #include <QtGui/qopenglcontext.h>
+#include <QtGui/private/qwindow_p.h>
 
 #if defined(QT_OPENGL_ES_2_ANGLE) || defined(QT_OPENGL_DYNAMIC)
 #  include <EGL/eglext.h>
@@ -151,6 +152,7 @@ bool QWindowsLibEGL::init()
     eglSwapBuffers = RESOLVE((EGLBoolean (EGLAPIENTRY *)(EGLDisplay , EGLSurface)), eglSwapBuffers);
     eglGetProcAddress = RESOLVE((QFunctionPointer (EGLAPIENTRY * )(const char *)), eglGetProcAddress);
     eglQueryString = RESOLVE((const char* (EGLAPIENTRY *)(EGLDisplay, EGLint)), eglQueryString);
+    eglWaitNative = RESOLVE((EGLBoolean (EGLAPIENTRY *)(EGLint)), eglWaitNative);
 
     if (!eglGetError || !eglGetDisplay || !eglInitialize || !eglGetProcAddress || !eglQueryString)
         return false;
@@ -791,6 +793,25 @@ QFunctionPointer QWindowsEGLContext::getProcAddress(const char *procName)
         qCDebug(lcQpaGl) << __FUNCTION__ <<  procName << QWindowsEGLStaticContext::libEGL.eglGetCurrentContext() << "returns" << procAddress;
 
     return procAddress;
+}
+
+void QWindowsEGLContext::beforeCompose(QWindow *window)
+{
+    // Resize buffer before composing to prevent window flicker during resize.
+    QOpenGLContext *context = qt_window_private(window)->shareContext();
+    if (!context) {
+        qCWarning(lcQpaGl, "QWindowsEGLContext::beforeCompose: missing OpenGL context");
+        return;
+    }
+    if (!context->makeCurrent(window)) {
+        qCWarning(lcQpaGl, "QWindowsEGLContext::beforeCompose: makeCurrent failed");
+        return;
+    }
+    // The D3D backend checks for buffer resizes inside eglWaitNative.
+    EGLBoolean result = QWindowsEGLStaticContext::libEGL.eglWaitNative(EGL_CORE_NATIVE_ENGINE);
+    if (result == EGL_FALSE) {
+        qCWarning(lcQpaGl, "QWindowsEGLContext::beforeCompose: eglWaitNative failed");
+    }
 }
 
 static QVector<EGLint> createConfigAttributesFromFormat(const QSurfaceFormat &format)

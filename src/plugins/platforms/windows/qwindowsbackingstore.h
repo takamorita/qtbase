@@ -63,6 +63,12 @@ public:
     bool scroll(const QRegion &area, int dx, int dy) override;
     void beginPaint(const QRegion &) override;
 
+#ifndef QT_NO_OPENGL
+    void composeAndFlush(QWindow *window, const QRegion &region, const QPoint &offset,
+                         QPlatformTextureList *textures,
+                         bool translucentBackground) override;
+#endif
+
     HDC getDC() const;
 
     QImage toImage() const override;

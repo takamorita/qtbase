@@ -78,6 +78,7 @@ struct QWindowsLibEGL
     EGLDisplay (EGLAPIENTRY * eglGetCurrentDisplay)(void);
     EGLBoolean (EGLAPIENTRY * eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface);
     QFunctionPointer (EGLAPIENTRY *eglGetProcAddress)(const char *procname);
+    EGLBoolean (EGLAPIENTRY * eglWaitNative)(EGLint engine);
 
     EGLDisplay (EGLAPIENTRY * eglGetPlatformDisplayEXT)(EGLenum platform, void *native_display, const EGLint *attrib_list);
     const char* (EGLAPIENTRY * eglQueryString)(EGLDisplay dpy, EGLint name);
@@ -156,6 +157,7 @@ public:
     void doneCurrent() override;
     void swapBuffers(QPlatformSurface *surface) override;
     QFunctionPointer getProcAddress(const char *procName) override;
+    void beforeCompose(QWindow *window) override;
 
     QSurfaceFormat format() const override { return m_format; }
     bool isSharing() const override { return m_shareContext != EGL_NO_CONTEXT; }

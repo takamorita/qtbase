@@ -40,8 +40,10 @@
 #include "qwindowsbackingstore.h"
 #include "qwindowswindow.h"
 #include "qwindowscontext.h"
+#include "qwindowsopenglcontext.h"
 
 #include <QtGui/qwindow.h>
+#include <QtGui/private/qwindow_p.h>
 #include <QtGui/qpainter.h>
 #include <QtFontDatabaseSupport/private/qwindowsnativeimage_p.h>
 #include <private/qhighdpiscaling_p.h>
@@ -217,5 +219,22 @@ QImage QWindowsBackingStore::toImage() const
     }
     return m_image.data()->image();
 }
+
+#ifndef QT_NO_OPENGL
+void QWindowsBackingStore::composeAndFlush(QWindow *window, const QRegion &region, const QPoint &offset,
+                                           QPlatformTextureList *textures,
+                                           bool translucentBackground)
+{
+    QOpenGLContext *context = qt_window_private(window)->shareContext();
+    if (!context) {
+        qCWarning(lcQpaBackingStore) <<__FUNCTION__ << "missing OpenGL context.";
+    } else {
+        QPlatformOpenGLContext *pctx = context->handle();
+        QWindowsOpenGLContext *ctx = static_cast<QWindowsOpenGLContext *>(pctx);
+        ctx->beforeCompose(window);
+    }
+    QPlatformBackingStore::composeAndFlush(window, region, offset, textures, translucentBackground);
+}
+#endif // QT_NO_OPENGL
 
 QT_END_NAMESPACE
