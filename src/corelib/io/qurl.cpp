@@ -445,6 +445,11 @@ static inline QString webDavScheme()
     return QStringLiteral("webdavs");
 }
 
+static inline QString contentScheme()
+{
+    return QStringLiteral("content");
+}
+
 static inline QString webDavSslTag()
 {
     return QStringLiteral("@SSL");
@@ -1018,6 +1023,9 @@ inline bool QUrlPrivate::setScheme(const QString &value, int len, bool doSetErro
     if (scheme == fileScheme()
 #ifdef Q_OS_WIN
         || scheme == webDavScheme()
+#endif
+#ifdef Q_OS_ANDROID
+        || scheme == contentScheme()
 #endif
        ) {
         flags |= IsLocalFile;
@@ -2644,6 +2652,11 @@ QString QUrl::path(ComponentFormattingOptions options) const
 */
 QString QUrl::fileName(ComponentFormattingOptions options) const
 {
+#ifdef Q_OS_ANDROID
+    if (scheme() == contentScheme()) {
+        return QFileInfo(toString()).fileName();
+    }
+#endif
     const QString ourPath = path(options);
     const int slash = ourPath.lastIndexOf(QLatin1Char('/'));
     if (slash == -1)
@@ -3875,6 +3888,11 @@ QUrl QUrl::fromLocalFile(const QString &localFile)
     QUrl url;
     if (localFile.isEmpty())
         return url;
+#ifdef Q_OS_ANDROID
+    if (localFile.startsWith(QLatin1String("content://"))) {
+        return localFile;
+    }
+#endif
     QString scheme = fileScheme();
     QString deslashified = fromNativeSeparators(localFile);
 
@@ -3933,6 +3951,10 @@ QString QUrl::toLocalFile() const
     if (!isLocalFile())
         return QString();
 
+#ifdef Q_OS_ANDROID
+    if (scheme() == contentScheme())
+        return toString();
+#endif
     return d->toLocalFile(QUrl::FullyDecoded);
 }
 

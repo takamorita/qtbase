@@ -148,14 +148,14 @@ QString AndroidContentFileEngine::fileName(FileName f) const
     }
 }
 
-QAbstractFileEngine::Iterator *AndroidContentFileEngine::beginEntryList(QDir::Filters filters, const QStringList &filterNames)
+bool AndroidContentFileEngine::isRelativePath() const
 {
-    return new AndroidContentFileEngineIterator(filters, filterNames);
-}
-
-QAbstractFileEngine::Iterator *AndroidContentFileEngine::endEntryList()
-{
-    return nullptr;
+    if (m_file.startsWith(QLatin1String("content://"))) {
+        return false;
+    } else {
+        // well then it's just a Unix path
+        return m_file.length() ? m_file.at(0) != QLatin1Char('/') : true;
+    }
 }
 
 void AndroidContentFileEngine::setResolvedFileName(const QString& uri)
@@ -173,6 +173,17 @@ void AndroidContentFileEngine::setResolvedFileName(const QString& uri)
         qWarning("setResolvedFileName: Couldn't resolve the URI");
     }
 }
+
+QAbstractFileEngine::Iterator *AndroidContentFileEngine::beginEntryList(QDir::Filters filters, const QStringList &filterNames)
+{
+    return new AndroidContentFileEngineIterator(filters, filterNames);
+}
+
+QAbstractFileEngine::Iterator *AndroidContentFileEngine::endEntryList()
+{
+    return nullptr;
+}
+
 
 void AndroidContentFileEngine::setFileDescriptor(const int fd)
 {

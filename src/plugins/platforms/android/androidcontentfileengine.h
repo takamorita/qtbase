@@ -51,11 +51,13 @@ public:
     qint64 size() const override;
     FileFlags fileFlags(FileFlags type = FileInfoAll) const override;
     QString fileName(FileName file = DefaultName) const override;
-    QAbstractFileEngine::Iterator *beginEntryList(QDir::Filters filters, const QStringList &filterNames) override;
-    QAbstractFileEngine::Iterator *endEntryList() override;
+    bool isRelativePath() const override;
 
     /// Resolves the URI to the actual filename
     void setResolvedFileName(const QString& uri);
+
+    QAbstractFileEngine::Iterator *beginEntryList(QDir::Filters filters, const QStringList &filterNames) override;
+    QAbstractFileEngine::Iterator *endEntryList() override;
 
 private:
     void setFileDescriptor(const int fd);
