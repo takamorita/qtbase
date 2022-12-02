@@ -378,13 +378,6 @@ static QString strippedText(QString s)
     } else {
         QList<QUrl> result;
         QString filename = QString::fromNSString([[mSavePanel URL] path]).normalized(QString::NormalizationForm_C);
-        const QString defaultSuffix = mOptions->defaultSuffix();
-        const QFileInfo fileInfo(filename);
-        // If neither the user or the NSSavePanel have provided a suffix, use
-        // the default suffix (if it exists).
-        if (fileInfo.suffix().isEmpty() && !defaultSuffix.isEmpty()) {
-                filename.append('.').append(defaultSuffix);
-        }
         result << QUrl::fromLocalFile(filename);
         return result;
     }
