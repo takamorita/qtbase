@@ -462,9 +462,8 @@ namespace QtAndroidInput
             if (m_lastTouchPointsPos.contains(id)) {
                 lastNormalPosition = m_lastTouchPointsPos[id];
             }
-            const QPointF currentNormalPosition =
-                QPointF(double(event.getX()) / dw, double(event.getX()) / dh);
-
+            const QPointF currentNormalPosition = QPointF(double(event.getX(pointerIndex)) / dw,
+                                                          double(event.getX(pointerIndex)) / dh);
             m_lastTouchPointsPos[id] = currentNormalPosition;
 
             return (currentNormalPosition == lastNormalPosition) ? Qt::TouchPointStationary
