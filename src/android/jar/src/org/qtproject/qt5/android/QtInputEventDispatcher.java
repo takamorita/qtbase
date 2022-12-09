@@ -57,9 +57,15 @@ public class QtInputEventDispatcher extends Thread {
             return;
         }
 
+        // The Qt's definition of Touch Event
+        int isTouchEvent = 1;
+        if (event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) {
+            isTouchEvent = 0;
+        }
+
         MotionEvent clonedEvent = MotionEvent.obtain(event);
         // here we set touch to true
-        Message.obtain(mEventHandler, /*what = */ 0, id, /* arg2 = */ 1, clonedEvent)
+        Message.obtain(mEventHandler, /*what = */ 0, id, isTouchEvent, clonedEvent)
                 .sendToTarget();
     }
 
