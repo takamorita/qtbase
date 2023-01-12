@@ -50,7 +50,9 @@
 QT_BEGIN_NAMESPACE
 
 typedef QMap<QString, QString> AndroidDirCache;
+typedef QMap<QString, QStringList> AndroidExternalDirsCache;
 Q_GLOBAL_STATIC(AndroidDirCache, androidDirCache)
+Q_GLOBAL_STATIC(AndroidExternalDirsCache, androidExternalDirsCache)
 
 static QString getFilesDir();
 
@@ -140,7 +142,10 @@ static QString getExternalFilesDir(const char *directoryField = 0)
 
 static QStringList getExternalFilesDirs(const char *directoryField = 0)
 {
-    QStringList paths;
+    QStringList &paths = (*androidExternalDirsCache)[QLatin1String("APPNAME_%1").arg(QLatin1String(directoryField))];
+    if (!paths.isEmpty()) {
+        return paths;
+    }
 
     QJNIObjectPrivate appCtx = applicationContext();
     if (!appCtx.isValid())
@@ -166,7 +171,7 @@ static QStringList getExternalFilesDirs(const char *directoryField = 0)
     QJNIEnvironmentPrivate env;
     jsize numPaths = env->GetArrayLength(filesObjectArray);
     for (jsize i = 0; i < numPaths; ++i) {
-        QJNIObjectPrivate file(env->GetObjectArrayElement(filesObjectArray, i));
+        QJNIObjectPrivate file = QJNIObjectPrivate::fromLocalRef(env->GetObjectArrayElement(filesObjectArray, i));
         if (file.isValid()) {
             paths << getAbsolutePath(file);
         }
