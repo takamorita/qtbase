@@ -47,6 +47,7 @@ import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
 import android.graphics.Rect;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.GestureDetector;
 
@@ -84,6 +85,10 @@ public class QtLayout extends ViewGroup
         m_gestureDetector =
             new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
                 public void onLongPress(MotionEvent event) {
+                    if (event.getSource() == InputDevice.SOURCE_MOUSE
+                        || event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) {
+                        return;
+                    }
                     inputEventDispatcher.onLongPress(event, getId());
                 }
             });
