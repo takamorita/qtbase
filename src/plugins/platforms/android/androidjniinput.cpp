@@ -392,6 +392,16 @@ namespace QtAndroidInput
 
         Qt::MouseButtons buttons = Qt::NoButton;
         switch (action) {
+        case AMOTION_EVENT_ACTION_HOVER_ENTER:
+            QWindowSystemInterface::handleTabletEnterProximityEvent(
+                ulong(time), QTabletEvent::Stylus, pointerType, deviceId);
+            return;
+        case AMOTION_EVENT_ACTION_HOVER_EXIT:
+            QWindowSystemInterface::handleTabletLeaveProximityEvent(
+                ulong(time), QTabletEvent::Stylus, pointerType, deviceId);
+            return;
+        case AMOTION_EVENT_ACTION_HOVER_MOVE:
+            break;
         case AMOTION_EVENT_ACTION_UP:
             m_mouseGrabber = nullptr;
             buttons = Qt::NoButton;
