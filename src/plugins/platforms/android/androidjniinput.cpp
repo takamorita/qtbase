@@ -400,8 +400,6 @@ namespace QtAndroidInput
             QWindowSystemInterface::handleTabletLeaveProximityEvent(
                 ulong(time), QTabletEvent::Stylus, pointerType, deviceId);
             return;
-        case AMOTION_EVENT_ACTION_HOVER_MOVE:
-            break;
         case AMOTION_EVENT_ACTION_UP:
             m_mouseGrabber = nullptr;
             buttons = Qt::NoButton;
@@ -413,6 +411,7 @@ namespace QtAndroidInput
         case AMOTION_EVENT_ACTION_MOVE:
             if (!buttonState)
                 buttons = Qt::LeftButton;
+        case AMOTION_EVENT_ACTION_HOVER_MOVE:
         default:
             if (buttonState == AMOTION_EVENT_BUTTON_STYLUS_PRIMARY)
                 buttons = Qt::MiddleButton;
