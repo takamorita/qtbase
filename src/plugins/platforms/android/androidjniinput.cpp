@@ -184,10 +184,10 @@ namespace QtAndroidInput
         checkAndSetTopLevelWindow(m_mouseGrabber);
         // NOTE: mapping between MotionEvent's BUTTON states and Qt seem consistent
         m_mouseActionButton = actionButton;
-        QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
-                                                 Qt::MouseButtons(m_mouseActionButton),
-                                                 Qt::LeftButton, QEvent::MouseButtonPress,
-                                                 mapAndroidModifiers(modifier));
+        QWindowSystemInterface::handleMouseEvent(
+            tlw, localPos, globalPos, Qt::MouseButtons(m_mouseActionButton),
+            Qt::MouseButton(m_mouseActionButton), QEvent::MouseButtonPress,
+            mapAndroidModifiers(modifier));
     }
 
     static void mouseUp(float x, float y, jint modifiers)
@@ -202,10 +202,10 @@ namespace QtAndroidInput
             QPlatformWindow *platformWindow = tlw->handle();
             localPos = platformWindow ? platformWindow->mapFromGlobal(globalPos) : globalPos;
         }
-        QWindowSystemInterface::handleMouseEvent(tlw, localPos, globalPos,
-                                                 Qt::MouseButtons(Qt::NoButton),
-                                                 Qt::LeftButton, QEvent::MouseButtonRelease,
-                                                 mapAndroidModifiers(modifiers));
+        QWindowSystemInterface::handleMouseEvent(
+            tlw, localPos, globalPos, Qt::MouseButtons(Qt::NoButton),
+            Qt::MouseButton(m_mouseActionButton), QEvent::MouseButtonRelease,
+            mapAndroidModifiers(modifiers));
         m_ignoreMouseEvents = false;
         m_mouseGrabber = 0;
     }
