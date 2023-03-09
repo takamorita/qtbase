@@ -418,8 +418,9 @@ public class SAFFileManager {
      * which are to be created or tested
      */
     private SAFFile nearestTreeUri(Uri treeUri) {
-        final List<String> paths = treeUri.getPathSegments()
-                .subList(1, treeUri.getPathSegments().size());
+        final List<String> pathSegments = treeUri.getPathSegments();
+        final List<String> paths = pathSegments
+                .subList(1, pathSegments.size());
 
         // Test each subtree, going from right to left
         for (int i = paths.size(); i > 0; --i) {
@@ -664,37 +665,46 @@ public class SAFFileManager {
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
     }
 
-
     private List<CachedDocumentFile> listFiles(Uri documentTreeUri) {
         Log.d(TAG, "listFiles(): Uri = " + documentTreeUri);
         final List<CachedDocumentFile> cachedDocumentFiles = new ArrayList<>();
         // order matters!
-        final String[] columns = new String[]{
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_MIME_TYPE,
-                DocumentsContract.Document.COLUMN_SIZE
-        };
+        final String[] columns =
+                new String[] {
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE
+                };
 
         Cursor cursor = null;
         try {
             final ContentResolver resolver = mCtx.getContentResolver();
-            final Uri childrenTreeUri = DocumentsContract.buildChildDocumentsUriUsingTree(documentTreeUri,
-                    DocumentsContract.getDocumentId(documentTreeUri));
+            final Uri childrenTreeUri =
+                    DocumentsContract.buildChildDocumentsUriUsingTree(
+                            documentTreeUri, DocumentsContract.getDocumentId(documentTreeUri));
             cursor = resolver.query(childrenTreeUri, columns, null, null, null);
             if (cursor == null) {
                 return cachedDocumentFiles;
             }
 
             while (cursor.moveToNext()) {
-                final String docId = SAFUtils.getColumnValStringOrNull(cursor, DocumentsContract.Document.COLUMN_DOCUMENT_ID);
-                final Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(documentTreeUri, docId);
-                cachedDocumentFiles.add(new CachedDocumentFile(mCtx,
-                        SAFUtils.getColumnValStringOrNull(cursor, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
-                        docId,
-                        SAFUtils.getColumnValStringOrNull(cursor, DocumentsContract.Document.COLUMN_MIME_TYPE),
-                        SAFUtils.getColumnValIntegerOrDefault(cursor, DocumentsContract.Document.COLUMN_SIZE, -1),
-                        fileUri));
+                final String docId =
+                        SAFUtils.getColumnValStringOrNull(
+                                cursor, DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+                final Uri fileUri =
+                        DocumentsContract.buildDocumentUriUsingTree(documentTreeUri, docId);
+                cachedDocumentFiles.add(
+                        new CachedDocumentFile(
+                                mCtx,
+                                SAFUtils.getColumnValStringOrNull(
+                                        cursor, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                                docId,
+                                SAFUtils.getColumnValStringOrNull(
+                                        cursor, DocumentsContract.Document.COLUMN_MIME_TYPE),
+                                SAFUtils.getColumnValIntegerOrDefault(
+                                        cursor, DocumentsContract.Document.COLUMN_SIZE, -1),
+                                fileUri));
             }
         } catch (Exception e) {
             Log.e(TAG, "Invalid document Uri: " + documentTreeUri);
@@ -770,14 +780,15 @@ public class SAFFileManager {
 
         // check the tree now
         List<CachedDocumentFile> cachedDocumentFiles = listFiles(documentTreeUri);
+        CachedDocumentFile foundFile = null;
         for (CachedDocumentFile file : cachedDocumentFiles) {
+            mCachedDocumentFiles.put(file.getUri(), file);
             if (filename.equals(file.getName())) {
-                mCachedDocumentFiles.put(file.getUri(), file);
-                return file;
+                foundFile = file;
             }
         }
 
-        return null;
+        return foundFile;
     }
 
     private CachedDocumentFile createDocumentImpl(Uri parent, String displayName, String mimeType) {
