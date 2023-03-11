@@ -6,6 +6,7 @@
 #include <private/qhighdpiscaling_p.h>
 #include <QPainter>
 #include <qbackingstore.h>
+#include <qguiapplication.h>
 
 // In HighDPI
 static const int paddingTop = 25;
@@ -148,6 +149,18 @@ void QAndroidPlatformWindowManager::showEvent(QShowEvent *event)
     setFlags(Qt::Popup | Qt::FramelessWindowHint);
 
     event->accept();
+}
+
+bool QAndroidPlatformWindowManager::event(QEvent *event)
+{
+    QDropEvent *dropEvent = dynamic_cast<QDropEvent*>(event);
+    if (dropEvent) {
+        // we pass this event down, because in DND module it check the top-most window which doesn't
+        // have a parent, and that turns out to be our window manager. So, if we ever get here, just
+        // propagate it to the child window.
+        return QGuiApplication::sendEvent(m_realWindow->window(), dropEvent);
+    }
+    return QWindow::event(event);
 }
 
 void QAndroidPlatformWindowManager::repaint()
