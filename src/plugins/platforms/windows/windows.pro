@@ -3,12 +3,13 @@ TARGET = qwindows
 QT += \
     core-private gui-private \
     eventdispatcher_support-private \
-    fontdatabase_support-private theme_support-private
+    fontdatabase_support-private theme_support-private \
+    edid_support-private
 
 qtConfig(accessibility): QT += accessibility_support-private
 qtConfig(vulkan): QT += vulkan_support-private
 
-LIBS += -ldwmapi
+LIBS += -ldwmapi -lsetupapi
 QMAKE_USE_PRIVATE += gdi32
 
 include(windows.pri)

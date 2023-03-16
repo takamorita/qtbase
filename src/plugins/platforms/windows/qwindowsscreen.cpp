@@ -55,8 +55,156 @@
 #include <QtGui/qscreen.h>
 
 #include <QtCore/qdebug.h>
+#include <winuser.h>
+#include <setupapi.h>
+#include <cfgmgr32.h> // MAX_DEVICE_ID_LEN
+
+#include <QtEdidSupport/private/qedidparser_p.h>
 
 QT_BEGIN_NAMESPACE
+
+struct DisplayInfo
+{
+    QString modelName;
+    QString serialNumber;
+    QString manufacturer;
+
+    DisplayInfo operator|=(const DisplayInfo &rhs)
+    {
+        modelName = modelName + QLatin1String("|") + rhs.modelName;
+        serialNumber = serialNumber + QLatin1String("|") + rhs.serialNumber;
+        manufacturer = manufacturer + QLatin1String("|") + rhs.manufacturer;
+        return *this;
+    }
+
+    friend DisplayInfo operator|(DisplayInfo lhs, const DisplayInfo &rhs)
+    {
+        lhs |= rhs;
+        return lhs;
+    }
+};
+
+QMap<QString, DisplayInfo> calculateMonitorNameToInfo()
+{
+    QMap<QString, DisplayInfo> displayIdToInfo;
+
+    {
+        // create a buffer that will be used in the loop
+        wchar_t deviceInterfaceBuffer[sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W) + (128 * sizeof(wchar_t))];
+
+        const GUID GUID_DEVINTERFACE_MONITOR = { 0xe6f07b5f, 0xee97, 0x4a90, 0xb0, 0x76, 0x33,
+                                                 0xf5, 0x7b, 0xf4, 0xea, 0xa7 };
+
+        // use setupapi to iterate through all the devices
+        const HDEVINFO hDevInfo =
+            SetupDiGetClassDevs(&GUID_DEVINTERFACE_MONITOR, nullptr, nullptr, DIGCF_DEVICEINTERFACE);
+
+        DWORD monitorIndex = 0;
+        SP_DEVICE_INTERFACE_DATA devInfo;
+        devInfo.cbSize = sizeof(devInfo);
+        while (SetupDiEnumDeviceInterfaces(hDevInfo, nullptr, &GUID_DEVINTERFACE_MONITOR, monitorIndex,
+                                           &devInfo)) {
+
+            SP_DEVICE_INTERFACE_DETAIL_DATA_W *deviceInterfaceData =
+                    (SP_DEVICE_INTERFACE_DETAIL_DATA_W *)deviceInterfaceBuffer;
+            deviceInterfaceData->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
+            SP_DEVINFO_DATA devInfoData;
+            memset(&devInfoData, 0, sizeof(devInfoData));
+            devInfoData.cbSize = sizeof(devInfoData);
+            if (!SetupDiGetDeviceInterfaceDetailW(hDevInfo, &devInfo, deviceInterfaceData,
+                                                  sizeof(deviceInterfaceBuffer), nullptr, &devInfoData))
+                continue;
+
+            const QString deviceId = QString::fromWCharArray(deviceInterfaceData->DevicePath);
+
+            wchar_t instanceId[MAX_DEVICE_ID_LEN];
+            if (!SetupDiGetDeviceInstanceIdW(hDevInfo, &devInfoData, instanceId, MAX_PATH, nullptr))
+                continue;
+
+            HKEY hEDIDRegKey = SetupDiOpenDevRegKey(hDevInfo, &devInfoData, DICS_FLAG_GLOBAL, 0,
+                                                    DIREG_DEV, KEY_READ);
+            if (!hEDIDRegKey || (hEDIDRegKey == INVALID_HANDLE_VALUE))
+                continue;
+
+            // Read the EDID data from the registry
+            BYTE dataEDID[1024];
+            DWORD sizeOfDataEDID = sizeof(dataEDID);
+            if (ERROR_SUCCESS
+                == RegQueryValueExW(hEDIDRegKey, L"EDID", nullptr, nullptr, dataEDID, &sizeOfDataEDID)) {
+
+                if (sizeOfDataEDID < 128)
+                    continue;
+
+                QEdidParser parser;
+                QByteArray edidDataArray((const char*)dataEDID, sizeOfDataEDID);
+                parser.parse(edidDataArray);
+
+                displayIdToInfo[deviceId.toUpper()] = { parser.model, parser.serialNumber, parser.manufacturer };
+            }
+
+            RegCloseKey(hEDIDRegKey);
+            monitorIndex++;
+        }
+    }
+
+    QMultiMap<QString, QString> monitorNameToDisplayId;
+
+    {
+        quint32 numPaths;
+        quint32 numModes;
+        GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &numPaths, &numModes);
+
+        std::vector<DISPLAYCONFIG_PATH_INFO> paths(numPaths);
+        std::vector<DISPLAYCONFIG_MODE_INFO> modes(numModes);
+        QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &numPaths, &paths[0], &numModes, &modes[0], nullptr);
+
+        // Loop over the display paths and map the device name to the unique id that we will use
+        for (unsigned int i = 0; i < paths.size(); ++i) {
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME sourceName;
+            sourceName.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            sourceName.header.size = sizeof(sourceName);
+            sourceName.header.adapterId = paths[i].sourceInfo.adapterId;
+            sourceName.header.id = paths[i].sourceInfo.id;
+            DisplayConfigGetDeviceInfo(&sourceName.header);
+
+            DISPLAYCONFIG_TARGET_DEVICE_NAME targetName;
+            targetName.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+            targetName.header.size = sizeof(targetName);
+            targetName.header.adapterId = paths[i].sourceInfo.adapterId;
+            targetName.header.id = paths[i].targetInfo.id;
+            DisplayConfigGetDeviceInfo(&targetName.header);
+
+            const QString monitor = QString::fromWCharArray(sourceName.viewGdiDeviceName);
+            const QString displayId = QString::fromWCharArray(targetName.monitorDevicePath);
+
+            monitorNameToDisplayId.insert(monitor, displayId.toUpper());
+        }
+    }
+
+    QMap<QString, DisplayInfo> monitorNameToInfo;
+
+    {
+        for (auto it = monitorNameToDisplayId.constBegin(); it != monitorNameToDisplayId.constEnd();) {
+            if (!displayIdToInfo.contains(it.value())) {
+                qWarning("%s: cannot join monitor name and display info via display id: name: %s -> id: %s",
+                     __FUNCTION__, qPrintable(it.key()), qPrintable(it.value()));
+                continue;
+            }
+
+            DisplayInfo info = displayIdToInfo[it.value()];
+
+            auto nextIt = std::next(it);
+            while (nextIt != monitorNameToDisplayId.constEnd() && nextIt.key() == it.key()) {
+                info |= displayIdToInfo[nextIt.value()];
+                nextIt++;
+            }
+
+            monitorNameToInfo.insert(it.key(), info);
+            it = nextIt;
+        }
+    }
+    return monitorNameToInfo;
+}
 
 static inline QDpi deviceDPI(HDC hdc)
 {
@@ -76,7 +224,7 @@ static inline QDpi monitorDPI(HMONITOR hMonitor)
 
 using WindowsScreenDataList = QVector<QWindowsScreenData>;
 
-static bool monitorData(HMONITOR hMonitor, QWindowsScreenData *data)
+static bool monitorData(HMONITOR hMonitor, QWindowsScreenData *data, const QMap<QString, DisplayInfo> &monitorNameToInfo)
 {
     MONITORINFOEX info;
     memset(&info, 0, sizeof(MONITORINFOEX));
@@ -88,6 +236,15 @@ static bool monitorData(HMONITOR hMonitor, QWindowsScreenData *data)
     data->geometry = QRect(QPoint(info.rcMonitor.left, info.rcMonitor.top), QPoint(info.rcMonitor.right - 1, info.rcMonitor.bottom - 1));
     data->availableGeometry = QRect(QPoint(info.rcWork.left, info.rcWork.top), QPoint(info.rcWork.right - 1, info.rcWork.bottom - 1));
     data->name = QString::fromWCharArray(info.szDevice);
+
+    if (monitorNameToInfo.contains(data->name)) {
+        DisplayInfo info = monitorNameToInfo[data->name];
+
+        data->model = info.modelName;
+        data->serialNumber = info.serialNumber;
+        data->manufacturer = info.manufacturer;
+    }
+
     if (data->name == u"WinDisc") {
         data->flags |= QWindowsScreenData::LockScreen;
     } else {
@@ -120,12 +277,16 @@ static bool monitorData(HMONITOR hMonitor, QWindowsScreenData *data)
     return true;
 }
 
+using MonitorCallbackArgumentsPack = std::pair<QMap<QString, DisplayInfo>, WindowsScreenDataList>;
+
 // from QDesktopWidget, taking WindowsScreenDataList as LPARAM
 BOOL QT_WIN_CALLBACK monitorEnumCallback(HMONITOR hMonitor, HDC, LPRECT, LPARAM p)
 {
+    auto *pack = reinterpret_cast<MonitorCallbackArgumentsPack *>(p);
+    WindowsScreenDataList *result = &pack->second;
+
     QWindowsScreenData data;
-    if (monitorData(hMonitor, &data)) {
-        auto *result = reinterpret_cast<WindowsScreenDataList *>(p);
+    if (monitorData(hMonitor, &data, pack->first)) {
         // QWindowSystemInterface::handleScreenAdded() documentation specifies that first
         // added screen will be the primary screen, so order accordingly.
         // Note that the side effect of this policy is that there is no way to change primary
@@ -141,9 +302,10 @@ BOOL QT_WIN_CALLBACK monitorEnumCallback(HMONITOR hMonitor, HDC, LPRECT, LPARAM 
 
 static inline WindowsScreenDataList monitorData()
 {
-    WindowsScreenDataList result;
-    EnumDisplayMonitors(nullptr, nullptr, monitorEnumCallback, reinterpret_cast<LPARAM>(&result));
-    return result;
+    MonitorCallbackArgumentsPack pack;
+    pack.first = calculateMonitorNameToInfo();
+    EnumDisplayMonitors(nullptr, nullptr, monitorEnumCallback, reinterpret_cast<LPARAM>(&pack));
+    return pack.second;
 }
 
 #ifndef QT_NO_DEBUG_STREAM
