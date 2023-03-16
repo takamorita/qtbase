@@ -159,8 +159,17 @@ QString QEdidParser::parseEdidString(const quint8 *data)
 {
     QByteArray buffer(reinterpret_cast<const char *>(data), 13);
 
-    // Erase carriage return and line feed
-    buffer = buffer.replace('\r', '\0').replace('\n', '\0');
+    // remove the line feed symbol and everything that goes after it (whitespaces)
+    {
+        auto it = std::find(buffer.begin(), buffer.end(), (char)'\n');
+        if (it != buffer.end()) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 1, 0)
+        buffer.erase(it, buffer.end());
+#else
+        buffer = buffer.left(std::distance(buffer.begin(), it));
+#endif
+        }
+    }
 
     // Replace non-printable characters with dash
     for (int i = 0; i < buffer.count(); ++i) {
