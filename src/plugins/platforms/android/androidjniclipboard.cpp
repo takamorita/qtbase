@@ -92,9 +92,8 @@ namespace QtAndroidClipboard
         }
     }
 
-    QMimeData *getClipboardMimeData()
+    void getClipboardMimeData(QMimeData *data)
     {
-        QMimeData *data = new QMimeData;
         if (QJNIObjectPrivate::callStaticMethod<jboolean>(applicationClass(), "hasClipboardText")) {
             data->setText(QJNIObjectPrivate::callStaticObjectMethod(applicationClass(),
                                                                     "getClipboardText",
@@ -120,7 +119,7 @@ namespace QtAndroidClipboard
                 data->setUrls(urls);
             }
         }
-        return data;
+        return;
     }
 
     void onClipboardDataChanged(JNIEnv */*env*/, jobject /*thiz*/)

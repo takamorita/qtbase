@@ -644,9 +644,6 @@ public class QtNative
 
     private static void clearClipData()
     {
-        if (Build.VERSION.SDK_INT >= 28 && m_clipboardManager != null)
-            m_clipboardManager.clearPrimaryClip();
-         m_usePrimaryClip = false;
         m_usePrimaryClip = false;
         if (m_clipboardManager != null) {
             if (Build.VERSION.SDK_INT >= 28) {
@@ -670,7 +667,11 @@ public class QtNative
         try {
             if (m_clipboardManager != null && m_clipboardManager.hasPrimaryClip()) {
                 ClipDescription primaryClipDescription = m_clipboardManager.getPrimaryClipDescription();
-                return primaryClipDescription.hasMimeType("text/*");
+                if (primaryClipDescription != null) {
+                    return primaryClipDescription.hasMimeType("text/*");
+                } else {
+                    return false;
+                }
             }
         } catch (Exception e) {
             Log.e(QtTAG, "Failed to get clipboard data", e);
@@ -734,7 +735,11 @@ public class QtNative
         try {
             if (m_clipboardManager != null && m_clipboardManager.hasPrimaryClip()) {
                 ClipDescription primaryClipDescription = m_clipboardManager.getPrimaryClipDescription();
-                return primaryClipDescription.hasMimeType("text/html");
+                if (primaryClipDescription != null) {
+                    return primaryClipDescription.hasMimeType("text/html");
+                } else {
+                    return false;
+                }
             }
         } catch (Exception e) {
             Log.e(QtTAG, "Failed to get clipboard data", e);
@@ -771,7 +776,11 @@ public class QtNative
         try {
             if (m_clipboardManager != null && m_clipboardManager.hasPrimaryClip()) {
                 ClipDescription primaryClipDescription = m_clipboardManager.getPrimaryClipDescription();
-                return primaryClipDescription.hasMimeType("text/uri-list");
+                if (primaryClipDescription != null) {
+                    return primaryClipDescription.hasMimeType("text/uri-list");
+                } else {
+                    return false;
+                }
             }
         } catch (Exception e) {
             Log.e(QtTAG, "Failed to get clipboard data", e);

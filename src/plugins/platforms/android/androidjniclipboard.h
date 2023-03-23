@@ -52,7 +52,7 @@ namespace QtAndroidClipboard
     // Clipboard support
     void setClipboardManager(QAndroidPlatformClipboard *manager);
     void setClipboardMimeData(QMimeData *data);
-    QMimeData *getClipboardMimeData();
+    void getClipboardMimeData(QMimeData *data);
     void clearClipboardData();
     void onClipboardDataChanged(JNIEnv */*env*/, jobject /*thiz*/);
     bool hasClipboardMimeData();

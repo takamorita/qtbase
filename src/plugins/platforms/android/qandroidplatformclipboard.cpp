@@ -44,7 +44,7 @@
 QT_BEGIN_NAMESPACE
 
 QAndroidPlatformClipboard::QAndroidPlatformClipboard()
-    : m_mimeData(nullptr)
+    : m_mimeData(new QMimeData)
 {
     QtAndroidClipboard::setClipboardManager(this);
 }
@@ -57,16 +57,8 @@ QMimeData *QAndroidPlatformClipboard::mimeData(QClipboard::Mode mode)
 {
     Q_UNUSED(mode);
     Q_ASSERT(supportsMode(mode));
-    QMimeData *data = QtAndroidClipboard::getClipboardMimeData();
-
-    // this means clipboard is empty, so data could possibly be in m_mimeData
-    if (!QtAndroidClipboard::hasClipboardMimeData() && m_mimeData) {
-        data->deleteLater();
-        return m_mimeData.data();
-    } else {
-        m_mimeData.reset(data);
-        return m_mimeData.data();
-    }
+    QtAndroidClipboard::getClipboardMimeData(m_mimeData.data());
+    return m_mimeData.data();
 }
 
 void QAndroidPlatformClipboard::setMimeData(QMimeData *data, QClipboard::Mode mode)
