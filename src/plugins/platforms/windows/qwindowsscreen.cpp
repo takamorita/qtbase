@@ -188,6 +188,7 @@ QMap<QString, DisplayInfo> calculateMonitorNameToInfo()
             if (!displayIdToInfo.contains(it.value())) {
                 qWarning("%s: cannot join monitor name and display info via display id: name: %s -> id: %s",
                      __FUNCTION__, qPrintable(it.key()), qPrintable(it.value()));
+                ++it;
                 continue;
             }
 
