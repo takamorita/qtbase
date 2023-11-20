@@ -156,7 +156,7 @@ void QAndroidPlatformNativeInterface::customEvent(QEvent *event)
 
 #ifndef QT_NO_ACCESSIBILITY
     // Android accessibility activation event might have been already received
-    api->accessibility()->setActive(QtAndroidAccessibility::isActive());
+    api->accessibility()->setActive(false);
 #endif // QT_NO_ACCESSIBILITY
 
     if (!m_running) {

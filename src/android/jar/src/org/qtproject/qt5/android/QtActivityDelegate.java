@@ -892,7 +892,7 @@ public class QtActivityDelegate
 
     public void initializeAccessibility()
     {
-        m_accessibilityDelegate = new QtAccessibilityDelegate(m_activity, m_layout, this);
+        // m_accessibilityDelegate = new QtAccessibilityDelegate(m_activity, m_layout, this);
     }
 
     public void onWindowFocusChanged(boolean hasFocus) {

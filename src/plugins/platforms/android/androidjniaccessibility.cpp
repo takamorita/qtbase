@@ -90,9 +90,9 @@ namespace QtAndroidAccessibility
     {
         QMutexLocker lock(QtAndroid::platformInterfaceMutex());
         QAndroidPlatformIntegration *platformIntegration = QtAndroid::androidPlatformIntegration();
-        m_accessibilityActivated = active;
+        m_accessibilityActivated = false;
         if (platformIntegration)
-            platformIntegration->accessibility()->setActive(active);
+            platformIntegration->accessibility()->setActive(false);
         else
             __android_log_print(ANDROID_LOG_WARN, m_qtTag, "Could not (yet) activate platform accessibility.");
     }
