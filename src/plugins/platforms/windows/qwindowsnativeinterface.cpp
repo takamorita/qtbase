@@ -50,6 +50,7 @@
 #include "qwindowstheme.h"
 #include "qwin10helpers.h"
 
+#include <QtGui/private/qkeymapper_p.h>
 #include <QtGui/qwindow.h>
 #include <QtGui/qopenglcontext.h>
 #include <QtGui/qscreen.h>
@@ -300,6 +301,8 @@ QFunctionPointer QWindowsNativeInterface::platformFunction(const QByteArray &fun
         return QFunctionPointer(QWindowsNativeInterface::setWindowActivationBehavior);
     if (function == QWindowsWindowFunctions::isTabletModeIdentifier())
         return QFunctionPointer(QWindowsNativeInterface::isTabletMode);
+    if (function == QWindowsWindowFunctions::requestPossibleKeysIdentifier())
+        return QFunctionPointer(QKeyMapper::possibleKeys);
     return nullptr;
 }
 
