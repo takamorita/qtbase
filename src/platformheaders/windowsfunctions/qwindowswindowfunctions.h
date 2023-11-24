@@ -46,7 +46,6 @@
 QT_BEGIN_NAMESPACE
 
 class QWindow;
-class QKeyEvent;
 
 class QWindowsWindowFunctions {
 public:
@@ -108,15 +107,6 @@ public:
     {
         IsTabletModeType func = reinterpret_cast<IsTabletModeType>(QGuiApplication::platformFunction(isTabletModeIdentifier()));
         return func && func();
-    }
-
-    typedef QList<int> (*RequestPossibleKeysType)(QKeyEvent *);
-    static const QByteArray requestPossibleKeysIdentifier() { return QByteArrayLiteral("RequestPossibleKeys"); }
-
-    static QList<int> requestPossibleKeys(QKeyEvent *event)
-    {
-        RequestPossibleKeysType func = reinterpret_cast<RequestPossibleKeysType>(QGuiApplication::platformFunction(requestPossibleKeysIdentifier()));
-        return func ? func(event) : QList<int>();
     }
 };
 
