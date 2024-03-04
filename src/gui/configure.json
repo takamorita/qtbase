@@ -303,7 +303,8 @@
             },
             "headers": "harfbuzz/hb.h",
             "sources": [
-                "-lharfbuzz"
+                { "type": "pkgConfig", "args": "harfbuzz" },
+                { "libs": "-lharfbuzz" }
             ]
         },
         "imf": {
