@@ -1018,7 +1018,9 @@ static QByteArray searchIncludePaths(const QList<Parser::IncludePath> &includepa
                                      const QByteArray &include)
 {
     QFileInfo fi;
-    for (int j = 0; j < includepaths.size() && !fi.exists(); ++j) {
+    bool found = false;
+
+    for (int j = 0; j < includepaths.size(); ++j) {
         const Parser::IncludePath &p = includepaths.at(j);
         if (p.isFrameworkPath) {
             const int slashPos = include.indexOf('/');
@@ -1031,13 +1033,13 @@ static QByteArray searchIncludePaths(const QList<Parser::IncludePath> &includepa
         }
         // try again, maybe there's a file later in the include paths with the same name
         // (186067)
-        if (fi.isDir()) {
-            fi = QFileInfo();
-            continue;
+        if (fi.exists() && !fi.isDir()) {
+            found = true;
+            break;
         }
     }
 
-    if (!fi.exists() || fi.isDir())
+    if (!found)
         return QByteArray();
     return fi.canonicalFilePath().toLocal8Bit();
 }
