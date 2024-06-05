@@ -1513,6 +1513,11 @@ QList<QtDependency> findFilesRecursively(const Options &options, const QString &
     return findFilesRecursively(options, info, options.qtInstallDirectory + QLatin1Char('/'));
 }
 
+bool readDependenciesFromElf(Options *options,
+                             const QString &fileName,
+                             QSet<QString> *usedDependencies,
+                             QSet<QString> *remainingDependencies);
+
 bool readAndroidDependencyXml(Options *options,
                               const QString &moduleName,
                               QSet<QString> *usedDependencies,
@@ -1558,6 +1563,12 @@ bool readAndroidDependencyXml(Options *options,
                             fprintf(stdout, "Appending dependency from xml: %s\n", qPrintable(fileName.relativePath));
 
                         options->qtDependencies[options->currentArchitecture].append(fileName);
+
+                        // recursively load dependencies of the plugins we added
+                        if (!readDependenciesFromElf(options, fileName.absolutePath, usedDependencies, remainingDependencies)) {
+                            fprintf(stderr, "Error fetching deps from %s\n", qPrintable(fileName.absolutePath));
+                            return false;
+                        }
                     }
                 } else if (reader.name() == QLatin1String("jar")) {
                     int bundling = reader.attributes().value(QLatin1String("bundling")).toInt();
