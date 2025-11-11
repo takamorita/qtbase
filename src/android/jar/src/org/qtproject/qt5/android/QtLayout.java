@@ -64,6 +64,8 @@ public class QtLayout extends ViewGroup
         m_startApplicationRunnable = startRunnable;
         initializeGestureDetector(context);
         inputEventDispatcher = QtNative.getInputEventDispatcher();
+        setFocusable(true);
+        setFocusableInTouchMode(true);
     }
 
     public QtLayout(Context context, AttributeSet attrs)

@@ -430,6 +430,8 @@ public class QtActivityDelegate
                                     }
                                 break;
                             case InputMethodManager.RESULT_HIDDEN:
+                                m_layout.requestFocus();
+                                //FALLTHROUGH
                             case InputMethodManager.RESULT_UNCHANGED_HIDDEN:
                                 setKeyboardVisibility(false, System.nanoTime());
                                 break;
@@ -457,6 +459,8 @@ public class QtActivityDelegate
                         setKeyboardVisibility(true, System.nanoTime());
                         break;
                     case InputMethodManager.RESULT_HIDDEN:
+                        m_layout.requestFocus();
+                        //FALLTHROUGH
                     case InputMethodManager.RESULT_UNCHANGED_HIDDEN:
                         setKeyboardVisibility(false, System.nanoTime());
                         break;
