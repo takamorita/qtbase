@@ -70,6 +70,15 @@
 
 QT_BEGIN_NAMESPACE
 
+KisQScrollerFilter::KisQScrollerFilter(QObject *parent) : QObject(parent) {}
+
+bool KisQScrollerFilter::shouldFilterScroll(QWidget *w, const QPointF &point)
+{
+    bool filtered = filterScroll(w, point);
+    m_wasScrollFiltered = filtered;
+    return filtered;
+}
+
 bool qt_sendSpontaneousEvent(QObject *receiver, QEvent *event);
 
 //#define QSCROLLER_DEBUG
