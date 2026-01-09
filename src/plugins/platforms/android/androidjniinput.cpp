@@ -506,24 +506,28 @@ namespace QtAndroidInput
 
     static void dispatchTabletMotionEvent(MotionEventWrapper &ev, QTabletEvent::PointerType pointerType)
     {
-        const size_t historySize = ev.getHistorySize();
-        for (size_t historicalIndex = 0; historicalIndex < historySize; ++historicalIndex) {
-            const float tiltRot =
-                ev.getHistoricalAxisValue(AMOTION_EVENT_AXIS_TILT, 0, historicalIndex);
-            const float orientation = ev.getHistoricalAxisValue(
-                AMOTION_EVENT_AXIS_ORIENTATION, 0, historicalIndex);
+        // Xiaomi tablets report complete garbage as their tablet events, they're just the "real"
+        // points connected with a straight line and no pressure interpolation at all.
+        if (!QCoreApplication::testKritaAttribute(KRITA_QATTRIBUTE_ANDROID_IGNORE_HISTORIC_TABLET_EVENTS)) {
+            const size_t historySize = ev.getHistorySize();
+            for (size_t historicalIndex = 0; historicalIndex < historySize; ++historicalIndex) {
+                const float tiltRot =
+                    ev.getHistoricalAxisValue(AMOTION_EVENT_AXIS_TILT, 0, historicalIndex);
+                const float orientation = ev.getHistoricalAxisValue(
+                    AMOTION_EVENT_AXIS_ORIENTATION, 0, historicalIndex);
 
-            const float tiltX = qRadiansToDegrees(-sin(orientation) * tiltRot);
-            const float tiltY = qRadiansToDegrees(cos(orientation) * tiltRot);
+                const float tiltX = qRadiansToDegrees(-sin(orientation) * tiltRot);
+                const float tiltY = qRadiansToDegrees(cos(orientation) * tiltRot);
 
-            const float orientationDegrees = qRadiansToDegrees(orientation);
+                const float orientationDegrees = qRadiansToDegrees(orientation);
 
-            tabletEvent(ev.getDeviceId(), ev.getHistoricalEventTimeMs(historicalIndex),
-                        ev.getActionMasked(), pointerType, ev.getButtonState(),
-                        ev.getHistoricalX(historicalIndex),
-                        ev.getHistoricalY(historicalIndex),
-                        ev.getHistoricalPressure(historicalIndex), tiltX, tiltY,
-                        orientationDegrees, ev.getMetaState());
+                tabletEvent(ev.getDeviceId(), ev.getHistoricalEventTimeMs(historicalIndex),
+                            ev.getActionMasked(), pointerType, ev.getButtonState(),
+                            ev.getHistoricalX(historicalIndex),
+                            ev.getHistoricalY(historicalIndex),
+                            ev.getHistoricalPressure(historicalIndex), tiltX, tiltY,
+                            orientationDegrees, ev.getMetaState());
+            }
         }
 
         const float tiltRot = ev.getAxisValue(AMOTION_EVENT_AXIS_TILT);

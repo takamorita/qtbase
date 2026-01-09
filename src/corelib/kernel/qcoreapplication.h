@@ -79,6 +79,14 @@ class QAbstractNativeEventFilter;
 #   define KRITA_QATTRIBUTE_ANDROID_EMULATE_MOUSE_BUTTONS_FOR_PAGE_UP_DOWN 0u
 #endif
 
+// Xiaomi workaround. The historic motion events for tablet inputs are complete
+// garbage, they just connect the "real" events with a straight line. We have to
+// ignore them to get a chance at smoothing them out, otherwise it looks like
+// the user is *actually* inputting a really jaggy curve.
+#ifdef Q_OS_ANDROID
+#   define KRITA_QATTRIBUTE_ANDROID_IGNORE_HISTORIC_TABLET_EVENTS 1u
+#endif
+
 // End of Krita attributes.
 
 class Q_CORE_EXPORT QCoreApplication
