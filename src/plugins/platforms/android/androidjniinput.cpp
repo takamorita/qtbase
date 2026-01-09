@@ -75,6 +75,19 @@ namespace QtAndroidInput
     static QPointer<QWindow> m_mouseGrabber;
     static int m_mouseActionButton;
 
+    static bool m_haveLastTablet = false;
+    static int m_lastTabletDeviceId;
+    static int m_lastTabletPointerType;
+    static float m_lastTabletX;
+    static float m_lastTabletY;
+    static float m_lastTabletPressure;
+    static float m_lastTabletTiltX;
+    static float m_lastTabletTiltY;
+    static float m_lastTabletRotation;
+    static long m_lastTabletTime;
+    static bool m_emulatedPageUpPressed = false;
+    static bool m_emulatedPageDownPressed = false;
+
     void updateSelection(int selStart, int selEnd, int candidatesStart, int candidatesEnd)
     {
 #ifdef QT_DEBUG_ANDROID_IM_PROTOCOL
@@ -425,6 +438,17 @@ namespace QtAndroidInput
 #ifdef QT_DEBUG_ANDROID_STYLUS
         qDebug() << action << pointerType << buttonState << '@' << x << y << "pressure" << pressure << ": buttons" << buttons;
 #endif
+
+        m_haveLastTablet = true;
+        m_lastTabletDeviceId = deviceId;
+        m_lastTabletPointerType = pointerType;
+        m_lastTabletX = x;
+        m_lastTabletY = y;
+        m_lastTabletPressure = pressure;
+        m_lastTabletTiltX = tiltX;
+        m_lastTabletTiltY = tiltY;
+        m_lastTabletRotation = rotation;
+        m_lastTabletTime = time;
 
         QWindowSystemInterface::handleTabletEvent(tlw, ulong(time),
             localPos, globalPosF, QTabletEvent::Stylus, pointerType,
@@ -1016,24 +1040,74 @@ namespace QtAndroidInput
         return unicode ? QString(QChar(unicode)) : QString();
     }
 
+    // Xiaomi insanity, their stylus buttons input page up and down key presses.
+    static bool emulateTabletButtonsFromPageUpAndPageDown(
+        int key, jint modifier, jboolean autoRepeat, bool down)
+    {
+        if (!QCoreApplication::testKritaAttribute(KRITA_QATTRIBUTE_ANDROID_EMULATE_MOUSE_BUTTONS_FOR_PAGE_UP_DOWN)) {
+            return false;
+        }
+
+        if ((m_emulatedPageUpPressed || m_emulatedPageDownPressed) && autoRepeat) {
+            return true;
+        }
+
+        if (!m_haveLastTablet) {
+            return false;
+        }
+
+        int buttonState;
+        switch (key) {
+        case 0x0000005c: // KEYCODE_PAGE_UP
+            buttonState = AMOTION_EVENT_BUTTON_STYLUS_SECONDARY;
+            m_emulatedPageUpPressed = down;
+            break;
+        case 0x0000005d: // KEYCODE_PAGE_DOWN
+            buttonState = AMOTION_EVENT_BUTTON_STYLUS_PRIMARY;
+            m_emulatedPageDownPressed = down;
+            break;
+        default:
+            return false;
+        }
+
+        tabletEvent(
+            m_lastTabletDeviceId,
+            m_lastTabletTime,
+            down ? AMOTION_EVENT_ACTION_DOWN : AMOTION_EVENT_ACTION_UP,
+            m_lastTabletPointerType,
+            buttonState,
+            m_lastTabletX,
+            m_lastTabletY,
+            m_lastTabletPressure,
+            m_lastTabletTiltX,
+            m_lastTabletTiltY,
+            m_lastTabletRotation,
+            modifier);
+        return true;
+    }
+
     static void keyDown(JNIEnv */*env*/, jobject /*thiz*/, jint key, jint unicode, jint modifier, jboolean autoRepeat)
     {
-        QWindowSystemInterface::handleKeyEvent(0,
-                                               QEvent::KeyPress,
-                                               mapAndroidKey(key),
-                                               mapAndroidModifiers(modifier),
-                                               toString(unicode),
-                                               autoRepeat);
+        if (!emulateTabletButtonsFromPageUpAndPageDown(key, modifier, autoRepeat, true)) {
+            QWindowSystemInterface::handleKeyEvent(0,
+                                                   QEvent::KeyPress,
+                                                   mapAndroidKey(key),
+                                                   mapAndroidModifiers(modifier),
+                                                   toString(unicode),
+                                                   autoRepeat);
+        }
     }
 
     static void keyUp(JNIEnv */*env*/, jobject /*thiz*/, jint key, jint unicode, jint modifier, jboolean autoRepeat)
     {
-        QWindowSystemInterface::handleKeyEvent(0,
-                                               QEvent::KeyRelease,
-                                               mapAndroidKey(key),
-                                               mapAndroidModifiers(modifier),
-                                               toString(unicode),
-                                               autoRepeat);
+        if (!emulateTabletButtonsFromPageUpAndPageDown(key, modifier, autoRepeat, false)) {
+            QWindowSystemInterface::handleKeyEvent(0,
+                                                   QEvent::KeyRelease,
+                                                   mapAndroidKey(key),
+                                                   mapAndroidModifiers(modifier),
+                                                   toString(unicode),
+                                                   autoRepeat);
+        }
     }
 
     static void keyboardVisibilityChanged(JNIEnv */*env*/, jobject /*thiz*/, jboolean visibility)

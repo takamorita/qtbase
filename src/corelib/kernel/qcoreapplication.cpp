@@ -363,6 +363,8 @@ quint64 QCoreApplicationPrivate::attribs =
     (1 << Qt::AA_SynthesizeMouseForUnhandledTouchEvents) |
     (1 << Qt::AA_SynthesizeMouseForUnhandledTabletEvents);
 
+quint64 QCoreApplicationPrivate::kritaAttribs = 0;
+
 struct QCoreApplicationData {
     QCoreApplicationData() noexcept {
         applicationNameSet = false;
@@ -989,6 +991,21 @@ void QCoreApplication::setAttribute(Qt::ApplicationAttribute attribute, bool on)
 bool QCoreApplication::testAttribute(Qt::ApplicationAttribute attribute)
 {
     return QCoreApplicationPrivate::testAttribute(attribute);
+}
+
+
+void QCoreApplication::setKritaAttribute(unsigned int attribute, bool on)
+{
+    if (on) {
+        QCoreApplicationPrivate::kritaAttribs |= UINT64_C(1) << attribute;
+    } else {
+        QCoreApplicationPrivate::kritaAttribs &= ~(UINT64_C(1) << attribute);
+    }
+}
+
+bool QCoreApplication::testKritaAttribute(unsigned int attribute)
+{
+    return QCoreApplicationPrivate::testKritaAttribute(attribute);
 }
 
 

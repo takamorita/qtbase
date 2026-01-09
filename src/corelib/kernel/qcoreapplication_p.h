@@ -187,7 +187,9 @@ public:
 
     static bool setuidAllowed;
     static quint64 attribs;
+    static quint64 kritaAttribs;
     static inline bool testAttribute(uint flag) { return attribs & (UINT64_C(1) << flag); }
+    static inline bool testKritaAttribute(uint flag) { return kritaAttribs & (UINT64_C(1) << flag); }
     static int app_compile_version;
 
     void processCommandLineArguments();
