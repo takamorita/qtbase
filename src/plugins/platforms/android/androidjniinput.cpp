@@ -430,6 +430,12 @@ namespace QtAndroidInput
                 buttons = Qt::MiddleButton;
             else if (buttonState == AMOTION_EVENT_BUTTON_STYLUS_SECONDARY)
                 buttons = Qt::RightButton;
+            else if (buttonState == AMOTION_EVENT_BUTTON_TERTIARY)
+                buttons = Qt::TaskButton;
+            else if (buttonState == AMOTION_EVENT_BUTTON_FORWARD)
+                buttons = Qt::ForwardButton;
+            else if (buttonState == AMOTION_EVENT_BUTTON_BACK)
+                buttons = Qt::BackButton;
             else if (buttonState)
                 buttons = Qt::MouseButtons(buttonState);
             break;
