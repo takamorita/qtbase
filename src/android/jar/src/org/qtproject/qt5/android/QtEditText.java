@@ -48,6 +48,7 @@ import android.view.inputmethod.InputConnection;
 
 public class QtEditText extends View
 {
+    final int m_id;
     int m_initialCapsMode = 0;
     int m_imeOptions = 0;
     int m_inputType = InputType.TYPE_CLASS_TEXT;
@@ -79,9 +80,10 @@ public class QtEditText extends View
         m_optionsChanged = true;
     }
 
-    public QtEditText(Context context, QtActivityDelegate activityDelegate)
+    public QtEditText(Context context, QtActivityDelegate activityDelegate, int id)
     {
         super(context);
+        m_id = id;
         setFocusable(true);
         setFocusableInTouchMode(true);
         m_activityDelegate = activityDelegate;

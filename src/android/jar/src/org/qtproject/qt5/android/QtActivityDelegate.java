@@ -133,6 +133,7 @@ public class QtActivityDelegate
     private long m_metaState;
     private int m_lastChar = 0;
     private int m_softInputMode = 0;
+    private int m_nextEditTextId = 0;
     private boolean m_fullScreen = false;
     private boolean m_started = false;
     private HashMap<Integer, QtSurface> m_surfaces = null;
@@ -257,11 +258,14 @@ public class QtActivityDelegate
     }
     public void resetSoftwareKeyboard()
     {
-        if (m_imm == null)
+        if (m_imm == null || m_editText == null)
             return;
+        final int editTextId = m_editText.m_id;
         m_editText.postDelayed(new Runnable() {
             @Override
             public void run() {
+                if (m_editText == null || m_editText.m_id != editTextId)
+                    return;
                 m_imm.restartInput(m_editText);
                 m_editText.m_optionsChanged = false;
             }
@@ -378,15 +382,19 @@ public class QtActivityDelegate
         if (enterKeyType == 0 && (inputHints & ImhMultiLine) != 0)
             imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION;
 
+        ensureEditTextView();
         m_editText.setInitialCapsMode(initialCapsMode);
         m_editText.setImeOptions(imeOptions);
         m_editText.setInputType(inputType);
 
         m_layout.setLayoutParams(m_editText, new QtLayout.LayoutParams(width, height, x, y), false);
         m_editText.requestFocus();
+        final int editTextId = m_editText.m_id;
         m_editText.postDelayed(new Runnable() {
             @Override
             public void run() {
+                if (m_editText == null || m_editText.m_id != editTextId)
+                    return;
                 m_imm.showSoftInput(m_editText, 0, new ResultReceiver(new Handler()) {
                     @Override
                     protected void onReceiveResult(int resultCode, Bundle resultData) {
@@ -430,9 +438,8 @@ public class QtActivityDelegate
                                     }
                                 break;
                             case InputMethodManager.RESULT_HIDDEN:
-                                m_layout.requestFocus();
-                                //FALLTHROUGH
                             case InputMethodManager.RESULT_UNCHANGED_HIDDEN:
+                                removeEditTextView(editTextId);
                                 setKeyboardVisibility(false, System.nanoTime());
                                 break;
                         }
@@ -448,7 +455,7 @@ public class QtActivityDelegate
 
     public void hideSoftwareKeyboard()
     {
-        if (m_imm == null)
+        if (m_imm == null || m_editText == null)
             return;
         m_imm.hideSoftInputFromWindow(m_editText.getWindowToken(), 0, new ResultReceiver(new Handler()) {
             @Override
@@ -459,14 +466,13 @@ public class QtActivityDelegate
                         setKeyboardVisibility(true, System.nanoTime());
                         break;
                     case InputMethodManager.RESULT_HIDDEN:
-                        m_layout.requestFocus();
-                        //FALLTHROUGH
                     case InputMethodManager.RESULT_UNCHANGED_HIDDEN:
                         setKeyboardVisibility(false, System.nanoTime());
                         break;
                 }
             }
         });
+        removeEditTextView(m_editText.m_id);
     }
 
     String getAppIconSize(Activity a)
@@ -487,7 +493,7 @@ public class QtActivityDelegate
 
     public void updateSelection(int selStart, int selEnd, int candidatesStart, int candidatesEnd)
     {
-        if (m_imm == null)
+        if (m_imm == null || m_editText == null)
             return;
 
         m_imm.updateSelection(m_editText, selStart, selEnd, candidatesStart, candidatesEnd);
@@ -793,7 +799,6 @@ public class QtActivityDelegate
             e.printStackTrace();
         }
 
-        m_editText = new QtEditText(m_activity, this);
         m_imm = (InputMethodManager)m_activity.getSystemService(Context.INPUT_METHOD_SERVICE);
         m_surfaces =  new HashMap<Integer, QtSurface>();
         m_nativeViews = new HashMap<Integer, View>();
@@ -1070,6 +1075,25 @@ public class QtActivityDelegate
         if (QtNative.dispatchKeyEvent(event))
             return true;
 
+        // IME interferes *horribly* with physical keyboard input, depending on
+        // which keyboard application you use you get garbage behavior like
+        // random keyboard toolbars popping up, inputs being buffered and
+        // vomited into text boxes as soon as they gain focus, spacebar inputs
+        // being eaten altogether and more. So if we're not supposed to be
+        // taking any actual text input right now, just send it directly to Qt
+        // and don't let IME see it.
+        if (m_editText == null) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (onKeyDown(event.getKeyCode(), event)) {
+                    return true;
+                }
+            } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (onKeyUp(event.getKeyCode(), event)) {
+                    return true;
+                }
+            }
+        }
+
         try {
             return (Boolean) m_super_dispatchKeyEvent.invoke(m_activity, event);
         } catch (Exception e) {
@@ -1140,9 +1164,13 @@ public class QtActivityDelegate
 
     public void openContextMenu(final int x, final int y, final int w, final int h)
     {
+        if (m_editText == null)
+            return;
         m_layout.postDelayed(new Runnable() {
                 @Override
                 public void run() {
+                    if (m_editText == null)
+                        return;
                     m_layout.setLayoutParams(m_editText, new QtLayout.LayoutParams(w, h, x, y), false);
                     PopupMenu popup = new PopupMenu(m_activity, m_editText);
                     QtActivityDelegate.this.onCreatePopupMenu(popup.getMenu());
@@ -1322,5 +1350,29 @@ public class QtActivityDelegate
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults)
     {
         QtNative.sendRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    private void ensureEditTextView()
+    {
+        if (m_editText == null) {
+            // Integer overflow in Java is well-defined, it wraps around. This
+            // is fine for our purposes, we just want a unique id for the sake
+            // of synchronization.
+            m_editText = new QtEditText(m_activity, this, m_nextEditTextId++);
+        }
+    }
+
+    private void removeEditTextView(int editTextId)
+    {
+        if (m_editText != null && m_editText.m_id == editTextId) {
+            m_imm.invalidateInput(m_editText);
+            m_editText.clearFocus();
+            m_editText.setFocusable(false);
+            m_editText.setFocusableInTouchMode(false);
+            m_layout.removeView(m_editText);
+            m_editText = null;
+            m_layout.requestFocus();
+            m_imm.restartInput(m_layout);
+        }
     }
 }

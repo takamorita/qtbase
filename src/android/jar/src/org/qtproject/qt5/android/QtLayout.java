@@ -62,15 +62,15 @@ public class QtLayout extends ViewGroup
     {
         super(context);
         m_startApplicationRunnable = startRunnable;
+        initializeFocus();
         initializeGestureDetector(context);
         inputEventDispatcher = QtNative.getInputEventDispatcher();
-        setFocusable(true);
-        setFocusableInTouchMode(true);
     }
 
     public QtLayout(Context context, AttributeSet attrs)
     {
         super(context, attrs);
+        initializeFocus();
         initializeGestureDetector(context);
         inputEventDispatcher = QtNative.getInputEventDispatcher();
     }
@@ -78,8 +78,16 @@ public class QtLayout extends ViewGroup
     public QtLayout(Context context, AttributeSet attrs, int defStyle)
     {
         super(context, attrs, defStyle);
+        initializeFocus();
         initializeGestureDetector(context);
         inputEventDispatcher = QtNative.getInputEventDispatcher();
+    }
+
+    private void initializeFocus()
+    {
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        setFocusedByDefault(true);
     }
 
     private void initializeGestureDetector(Context context)
