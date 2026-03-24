@@ -648,7 +648,7 @@ void QAndroidInputContext::updateSelectionHandles()
 
         auto curRect = im->cursorRectangle();
         QPoint cursorPoint(window->mapToGlobal(QPoint(curRect.x() + (curRect.width() / 2), curRect.y() + curRect.height())));
-        QPoint editMenuPoint(cursorPoint.x(), cursorPoint.y());
+        QPoint editMenuPoint(cursorPoint.x(), curRect.y());
         m_handleMode &= ShowEditPopup;
         m_handleMode |= ShowCursor;
         uint32_t buttons = EditContext::PasteButton;
