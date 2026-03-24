@@ -42,6 +42,7 @@ package org.qtproject.qt5.android;
 
 import android.app.Activity;
 import android.content.Context;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.util.DisplayMetrics;
 import android.view.View;
@@ -88,6 +89,11 @@ public class QtLayout extends ViewGroup
         setFocusable(true);
         setFocusableInTouchMode(true);
         setFocusedByDefault(true);
+        // On some devices, the entire view gets tinted blue when a key is
+        // pressed to let the user know it's in focus. This should disable it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            setDefaultFocusHighlightEnabled(false);
+        }
     }
 
     private void initializeGestureDetector(Context context)
