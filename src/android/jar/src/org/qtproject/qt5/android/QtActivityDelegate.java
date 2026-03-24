@@ -1358,7 +1358,7 @@ public class QtActivityDelegate
             // Integer overflow in Java is well-defined, it wraps around. This
             // is fine for our purposes, we just want a unique id for the sake
             // of synchronization.
-            m_editText = new QtEditText(m_activity, this, m_nextEditTextId++);
+            m_editText = new QtEditText(m_activity, this, m_nextEditTextId++, System.getenv("KRITA_ANDROID_EDIT_TEXT_DEBUG_DRAW") != null);
         }
     }
 

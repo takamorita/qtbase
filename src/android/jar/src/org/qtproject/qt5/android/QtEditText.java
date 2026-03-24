@@ -53,6 +53,7 @@ public class QtEditText extends View
     int m_imeOptions = 0;
     int m_inputType = InputType.TYPE_CLASS_TEXT;
     boolean m_optionsChanged = false;
+    final boolean m_debugDrawEnabled;
     QtActivityDelegate m_activityDelegate;
 
     public void setImeOptions(int m_imeOptions)
@@ -80,10 +81,11 @@ public class QtEditText extends View
         m_optionsChanged = true;
     }
 
-    public QtEditText(Context context, QtActivityDelegate activityDelegate, int id)
+    public QtEditText(Context context, QtActivityDelegate activityDelegate, int id, boolean debugDrawEnabled)
     {
         super(context);
         m_id = id;
+        m_debugDrawEnabled = debugDrawEnabled;
         setFocusable(true);
         setFocusableInTouchMode(true);
         m_activityDelegate = activityDelegate;
@@ -103,10 +105,11 @@ public class QtEditText extends View
         return new QtInputConnection(this);
     }
 
-// // DEBUG CODE
-//    @Override
-//    protected void onDraw(Canvas canvas) {
-//        canvas.drawARGB(127, 255, 0, 255);
-//        super.onDraw(canvas);
-//    }
+   @Override
+   protected void onDraw(android.graphics.Canvas canvas) {
+       if (m_debugDrawEnabled) {
+           canvas.drawARGB(127, 255, 0, 255);
+       }
+       super.onDraw(canvas);
+   }
 }
