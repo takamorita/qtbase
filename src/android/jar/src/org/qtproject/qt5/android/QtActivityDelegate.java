@@ -123,6 +123,12 @@ public class QtActivityDelegate
     private static final String EXTRACT_STYLE_KEY = "extract.android.style";
     private static final String EXTRACT_STYLE_MINIMAL_KEY = "extract.android.style.option";
 
+    // Keep these in sync with the values in qnamespace.h!
+    private static final int ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_RESIZE = 1;
+    private static final int ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_PAN = 2;
+    private static final int ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_NOTHING = 3;
+    private static final int ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_MASK = 3;
+
     private static String m_environmentVariables = null;
     private static String m_applicationParameters = null;
 
@@ -272,7 +278,7 @@ public class QtActivityDelegate
         }, 5);
     }
 
-    public void showSoftwareKeyboard(final int x, final int y, final int width, final int height, final int inputHints, final int enterKeyType)
+    public void showSoftwareKeyboard(final int x, final int y, final int width, final int height, final int inputHints, final int enterKeyType, final int platformData)
     {
         if (m_imm == null)
             return;
@@ -294,10 +300,20 @@ public class QtActivityDelegate
             if (softInputIsHidden)
                 return;
         } else {
-            if (height > visibleHeight)
-                m_activity.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            else
-                m_activity.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+            int softInputMode;
+            int platformSoftInputMode = platformData & ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_MASK;
+            if (platformSoftInputMode == ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_RESIZE) {
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+            } else if (platformSoftInputMode == ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_PAN) {
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
+            } else if (platformSoftInputMode == ANDROID_INPUT_PLATFORM_DATA_SOFT_INPUT_ADJUST_NOTHING) {
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
+            } else if (height > visibleHeight) {
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+            } else {
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
+            }
+            m_activity.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED | softInputMode);
         }
 
         int initialCapsMode = 0;
@@ -419,12 +435,12 @@ public class QtActivityDelegate
                                                     if (metrics.widthPixels > metrics.heightPixels) { // landscape
                                                         if (m_landscapeKeyboardHeight != r.bottom) {
                                                             m_landscapeKeyboardHeight = r.bottom;
-                                                            showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType);
+                                                            showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType, platformData);
                                                         }
                                                     } else {
                                                         if (m_portraitKeyboardHeight != r.bottom) {
                                                             m_portraitKeyboardHeight = r.bottom;
-                                                            showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType);
+                                                            showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType, platformData);
                                                         }
                                                     }
                                                 } else {

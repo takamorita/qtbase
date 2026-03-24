@@ -1090,9 +1090,9 @@ public class QtActivity extends Activity
 
     public void showSoftwareKeyboard(final int x, final int y, final int width,
                                      final int height, final int inputHints,
-                                     final int enterKeyType)
+                                     final int enterKeyType, final int platformData)
     {
-        QtNative.activityDelegate().showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType);
+        QtNative.activityDelegate().showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType, platformData);
     }
 
     public boolean startApplication()

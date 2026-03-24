@@ -520,13 +520,14 @@ public class QtNative
                                              final int width,
                                              final int height,
                                              final int inputHints,
-                                             final int enterKeyType)
+                                             final int enterKeyType,
+                                             final int platformData)
     {
         runAction(new Runnable() {
             @Override
             public void run() {
                 if (m_activityDelegate != null)
-                    m_activityDelegate.showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType);
+                    m_activityDelegate.showSoftwareKeyboard(x, y, width, height, inputHints, enterKeyType, platformData);
             }
         });
     }
