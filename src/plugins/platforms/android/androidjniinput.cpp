@@ -418,17 +418,27 @@ namespace QtAndroidInput
         case AMOTION_EVENT_ACTION_UP:
             m_mouseGrabber = nullptr;
             buttons = Qt::NoButton;
+            m_emulatedPageUpPressed = false;
+            m_emulatedPageDownPressed = false;
+            m_emulatedF21Pressed = false;
             break;
         case AMOTION_EVENT_ACTION_DOWN:
             m_mouseGrabber = tlw;
             checkAndSetTopLevelWindow(m_mouseGrabber);
+            m_emulatedPageUpPressed = false;
+            m_emulatedPageDownPressed = false;
+            m_emulatedF21Pressed = false;
             // fall through
         case AMOTION_EVENT_ACTION_MOVE:
             if (!buttonState)
                 buttons = Qt::LeftButton;
         case AMOTION_EVENT_ACTION_HOVER_MOVE:
         default:
-            if (buttonState == AMOTION_EVENT_BUTTON_STYLUS_PRIMARY)
+            if (m_emulatedPageUpPressed)
+                buttons = Qt::RightButton;
+            else if (m_emulatedPageDownPressed || m_emulatedF21Pressed)
+                buttons = Qt::MiddleButton;
+            else if (buttonState == AMOTION_EVENT_BUTTON_STYLUS_PRIMARY)
                 buttons = Qt::MiddleButton;
             else if (buttonState == AMOTION_EVENT_BUTTON_STYLUS_SECONDARY)
                 buttons = Qt::RightButton;
@@ -1070,11 +1080,12 @@ namespace QtAndroidInput
         }
 
         int buttonState;
+        bool *emulatedButtonPressed;
         switch (key) {
         case 0x0000005c: // KEYCODE_PAGE_UP
             if (QCoreApplication::testKritaAttribute(KRITA_QATTRIBUTE_ANDROID_EMULATE_MOUSE_BUTTONS_FOR_PAGE_UP_DOWN)) {
                 buttonState = AMOTION_EVENT_BUTTON_STYLUS_SECONDARY;
-                m_emulatedPageUpPressed = down;
+                emulatedButtonPressed = &m_emulatedPageUpPressed;
                 break;
             } else {
                 return false;
@@ -1082,7 +1093,7 @@ namespace QtAndroidInput
         case 0x0000005d: // KEYCODE_PAGE_DOWN
             if (QCoreApplication::testKritaAttribute(KRITA_QATTRIBUTE_ANDROID_EMULATE_MOUSE_BUTTONS_FOR_PAGE_UP_DOWN)) {
                 buttonState = AMOTION_EVENT_BUTTON_STYLUS_PRIMARY;
-                m_emulatedPageDownPressed = down;
+                emulatedButtonPressed = &m_emulatedPageDownPressed;
                 break;
             } else {
                 return false;
@@ -1090,7 +1101,7 @@ namespace QtAndroidInput
         case 0x0000014e: // KEYCODE_F21
             if (QCoreApplication::testKritaAttribute(KRITA_QATTRIBUTE_ANDROID_EMULATE_MOUSE_BUTTONS_FOR_HIGH_FUNCTION_KEYS)) {
                 buttonState = AMOTION_EVENT_BUTTON_STYLUS_PRIMARY;
-                m_emulatedF21Pressed = down;
+                emulatedButtonPressed = &m_emulatedF21Pressed;
                 break;
             } else {
                 return false;
@@ -1112,6 +1123,10 @@ namespace QtAndroidInput
             m_lastTabletTiltY,
             m_lastTabletRotation,
             modifier);
+        // Must come *after* the tabletEvent call, it resets these emulated
+        // press values down and up actions!
+        *emulatedButtonPressed = down;
+
         return true;
     }
 
