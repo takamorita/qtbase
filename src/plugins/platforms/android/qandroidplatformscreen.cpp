@@ -513,9 +513,23 @@ QPixmap QAndroidPlatformScreen::doScreenShot(QRect grabRect)
 
 static const int androidLogicalDpi = 72;
 
+qreal QAndroidPlatformScreen::densityAdjustment() const
+{
+    return m_densityAdjustment;
+}
+
+void QAndroidPlatformScreen::setDensityAdjustment(qreal densityAdjustment)
+{
+    if (densityAdjustment > 0.0 && !qFuzzyCompare(m_densityAdjustment, densityAdjustment)) {
+        m_densityAdjustment = densityAdjustment;
+        QDpi dpi = logicalDpi();
+        QWindowSystemInterface::handleScreenLogicalDotsPerInchChange(QPlatformScreen::screen(), dpi.first, dpi.second);
+    }
+}
+
 QDpi QAndroidPlatformScreen::logicalDpi() const
 {
-    qreal lDpi = QtAndroid::scaledDensity() * androidLogicalDpi;
+    qreal lDpi = QtAndroid::scaledDensity() * m_densityAdjustment * androidLogicalDpi;
     return QDpi(lDpi, lDpi);
 }
 

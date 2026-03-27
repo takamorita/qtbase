@@ -87,6 +87,9 @@ public:
 
     QPlatformCursor *cursor() const override { return m_cursor.data(); }
 
+    qreal densityAdjustment() const override;
+    void setDensityAdjustment(qreal value) override;
+
 public slots:
     void setDirty(const QRect &rect);
     void setPhysicalSize(const QSize &size);
@@ -132,6 +135,8 @@ private:
     bool m_repaintOccurred = false;
     QMap<int, QAndroidPlatformWindowManager *> m_windowManagers;
     QScopedPointer<QPlatformCursor> m_cursor;
+
+    qreal m_densityAdjustment = 1.0;
 };
 
 QT_END_NAMESPACE
