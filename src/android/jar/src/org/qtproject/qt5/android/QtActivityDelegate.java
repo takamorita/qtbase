@@ -1381,7 +1381,11 @@ public class QtActivityDelegate
     private void removeEditTextView(int editTextId)
     {
         if (m_editText != null && m_editText.m_id == editTextId) {
-            m_imm.invalidateInput(m_editText);
+            if (Build.VERSION.SDK_INT < 33) {
+                m_imm.restartInput(m_editText);
+            } else {
+                m_imm.invalidateInput(m_editText);
+            }
             m_editText.clearFocus();
             m_editText.setFocusable(false);
             m_editText.setFocusableInTouchMode(false);
