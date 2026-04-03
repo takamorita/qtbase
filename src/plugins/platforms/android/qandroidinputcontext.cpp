@@ -651,6 +651,10 @@ void QAndroidInputContext::updateSelectionHandles()
         QPoint editMenuPoint(cursorPoint.x(), curRect.y());
         m_handleMode &= ShowEditPopup;
         m_handleMode |= ShowCursor;
+        if (query.value(Qt::ImHints).toUInt() & Qt::ImhNoEditMenu) {
+            m_handleMode |= NoEditPopup;
+        }
+
         uint32_t buttons = EditContext::PasteButton;
         if (!query.value(Qt::ImSurroundingText).toString().isEmpty())
             buttons |= EditContext::SelectAllButton;
@@ -662,6 +666,9 @@ void QAndroidInputContext::updateSelectionHandles()
     }
 
     m_handleMode = ShowSelection | ShowEditPopup ;
+    if (query.value(Qt::ImHints).toUInt() & Qt::ImhNoEditMenu) {
+        m_handleMode |= NoEditPopup;
+    }
     auto leftRect = im->cursorRectangle();
     auto rightRect = im->anchorRectangle();
     if (cpos > anchor)

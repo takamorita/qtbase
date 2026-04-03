@@ -520,6 +520,7 @@ public class QtActivityDelegate
     private static final int CursorHandleShowNormal     = 1;
     private static final int CursorHandleShowSelection  = 2;
     private static final int CursorHandleShowEdit       = 0x100;
+    private static final int CursorHandleNoEdit         = 0x200;
 
     /* called from the C++ code when the position of the cursor or selection handles needs to
        be adjusted.
@@ -584,7 +585,7 @@ public class QtActivityDelegate
         else
             editButtons &= ~EditContextView.PASTE_BUTTON;
 
-        if ((mode & CursorHandleShowEdit) == CursorHandleShowEdit && editButtons != 0) {
+        if ((mode & (CursorHandleShowEdit | CursorHandleNoEdit)) == CursorHandleShowEdit && editButtons != 0) {
             m_editPopupMenu.setPosition(editX, editY, editButtons, m_cursorHandle, m_leftSelectionHandle,
                                         m_rightSelectionHandle);
         } else {

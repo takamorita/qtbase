@@ -72,7 +72,9 @@ public:
         Hidden        = 0,
         ShowCursor    = 1,
         ShowSelection = 2,
-        ShowEditPopup = 0x100
+        ShowEditPopup = 0x100,
+        // Overrides ShowEditPopup, represents Qt::ImhNoEditMenu.
+        NoEditPopup = 0x200,
     };
     Q_DECLARE_FLAGS(HandleModes, HandleMode)
 
