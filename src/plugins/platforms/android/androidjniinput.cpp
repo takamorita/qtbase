@@ -39,6 +39,7 @@
 ****************************************************************************/
 
 #include <android/input.h>
+#include <cmath>
 
 #include <QtGui/qtguiglobal.h>
 
@@ -522,6 +523,13 @@ namespace QtAndroidInput
         }
     }
 
+    static float normalizeBarrelRotation(float rad)
+    {
+        // On Android, zero degrees points toward the bottom, but Qt expects it to point toward the
+        // top instead. Flip it around.
+        return std::remainder(qRadiansToDegrees(rad) + 180.0f, 360.0f);
+    }
+
     static void dispatchTabletMotionEvent(MotionEventWrapper &ev, QTabletEvent::PointerType pointerType)
     {
         // Xiaomi tablets report complete garbage as their tablet events, they're just the "real"
@@ -537,14 +545,15 @@ namespace QtAndroidInput
                 const float tiltX = qRadiansToDegrees(-sin(orientation) * tiltRot);
                 const float tiltY = qRadiansToDegrees(cos(orientation) * tiltRot);
 
-                const float orientationDegrees = qRadiansToDegrees(orientation);
+                const float barrelRotationDegrees = normalizeBarrelRotation(
+                        ev.getHistoricalAxisValue(AMOTION_EVENT_AXIS_RZ, 0, historicalIndex));
 
                 tabletEvent(ev.getDeviceId(), ev.getHistoricalEventTimeMs(historicalIndex),
                             ev.getActionMasked(), pointerType, ev.getButtonState(),
                             ev.getHistoricalX(historicalIndex),
                             ev.getHistoricalY(historicalIndex),
                             ev.getHistoricalPressure(historicalIndex), tiltX, tiltY,
-                            orientationDegrees, ev.getMetaState());
+                            barrelRotationDegrees, ev.getMetaState());
             }
         }
 
@@ -554,11 +563,13 @@ namespace QtAndroidInput
         const float tiltX = qRadiansToDegrees(-sin(orientation) * tiltRot);
         const float tiltY = qRadiansToDegrees(cos(orientation) * tiltRot);
 
-        const float orientationDegrees = qRadiansToDegrees(orientation);
+        const float barrelRotationDegrees = normalizeBarrelRotation(
+                ev.getAxisValue(AMOTION_EVENT_AXIS_RZ));
 
         tabletEvent(ev.getDeviceId(), ev.getEventTimeMs(), ev.getActionMasked(),
                     pointerType, ev.getButtonState(), ev.getX(), ev.getY(),
-                    ev.getPressure(), tiltX, tiltY, orientationDegrees, ev.getMetaState());
+                    ev.getPressure(), tiltX, tiltY, barrelRotationDegrees,
+                    ev.getMetaState());
     }
 
     static void dispatchMotionEvent(JNIEnv *env, jobject /*thiz*/, jint /*winId*/,
