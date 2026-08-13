@@ -312,13 +312,15 @@ namespace QtAndroidInput
     static void touchAdd(int id, Qt::TouchPointState state, bool primary, int x, int y,
         float major, float minor, float rotation, float pressure)
     {
+        const int dx = desktopXPixels();
+        const int dy = desktopYPixels();
         const int dw = desktopWidthPixels();
         const int dh = desktopHeightPixels();
         QWindowSystemInterface::TouchPoint touchPoint;
         touchPoint.id = id;
         touchPoint.pressure = pressure;
         touchPoint.rotation = qRadiansToDegrees(rotation);
-        touchPoint.normalPosition = QPointF(double(x) / dw, double(y) / dh);
+        touchPoint.normalPosition = QPointF(double(x - dx) / dw, double(y - dy) / dh);
         touchPoint.state = state;
 
         touchPoint.area = QRectF(x - double(minor),
@@ -506,6 +508,8 @@ namespace QtAndroidInput
                        && pointerIndex == actionIndex)) {
             return Qt::TouchPointReleased;
         } else {
+            const int dx = desktopXPixels();
+            const int dy = desktopYPixels();
             const int dw = desktopWidthPixels();
             const int dh = desktopHeightPixels();
 
@@ -514,8 +518,8 @@ namespace QtAndroidInput
             if (m_lastTouchPointsPos.contains(id)) {
                 lastNormalPosition = m_lastTouchPointsPos[id];
             }
-            const QPointF currentNormalPosition = QPointF(double(event.getX(pointerIndex)) / dw,
-                                                          double(event.getX(pointerIndex)) / dh);
+            const QPointF currentNormalPosition = QPointF(double(event.getX(pointerIndex) - dx) / dw,
+                                                          double(event.getY(pointerIndex) - dy) / dh);
             m_lastTouchPointsPos[id] = currentNormalPosition;
 
             return (currentNormalPosition == lastNormalPosition) ? Qt::TouchPointStationary

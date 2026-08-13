@@ -45,24 +45,33 @@ import android.content.Context;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import android.graphics.Insets;
 import android.graphics.Rect;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.GestureDetector;
+import android.view.WindowInsets;
 
 public class QtLayout extends ViewGroup
 {
     private GestureDetector m_gestureDetector;
     private Runnable m_startApplicationRunnable;
     private int m_bottomDisplayFrame = -1;
+    private int m_insetLeft = 0;
+    private int m_insetTop = 0;
+    private int m_insetRight = 0;
+    private int m_insetBottom = 0;
+    private boolean m_fullScreen = false;
     private QtInputEventDispatcher inputEventDispatcher;
 
     public QtLayout(Context context, Runnable startRunnable)
     {
         super(context);
         m_startApplicationRunnable = startRunnable;
+        initializeInsets();
         initializeFocus();
         initializeGestureDetector(context);
         inputEventDispatcher = QtNative.getInputEventDispatcher();
@@ -71,6 +80,7 @@ public class QtLayout extends ViewGroup
     public QtLayout(Context context, AttributeSet attrs)
     {
         super(context, attrs);
+        initializeInsets();
         initializeFocus();
         initializeGestureDetector(context);
         inputEventDispatcher = QtNative.getInputEventDispatcher();
@@ -79,9 +89,44 @@ public class QtLayout extends ViewGroup
     public QtLayout(Context context, AttributeSet attrs, int defStyle)
     {
         super(context, attrs, defStyle);
+        initializeInsets();
         initializeFocus();
         initializeGestureDetector(context);
         inputEventDispatcher = QtNative.getInputEventDispatcher();
+    }
+
+    public void setFullScreen(boolean fullScreen)
+    {
+        m_fullScreen = fullScreen;
+    }
+
+    private void initializeInsets()
+    {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            try {
+                setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                    @Override
+                    public WindowInsets onApplyWindowInsets(View v, WindowInsets windowInsets) {
+                        try {
+                            int typeMask = WindowInsets.Type.displayCutout();
+                            if (!m_fullScreen) {
+                                typeMask |= WindowInsets.Type.systemBars();
+                            }
+                            Insets insets = windowInsets.getInsets(typeMask);
+                            m_insetLeft = insets.left;
+                            m_insetTop = insets.top;
+                            m_insetRight = insets.right;
+                            m_insetBottom = insets.bottom;
+                        } catch (Exception e) {
+                            Log.e(QtNative.QtTAG, "Error applying insets", e);
+                        }
+                        return windowInsets;
+                    }
+                });
+            } catch (Exception e) {
+                Log.e(QtNative.QtTAG, "Error setting insets listener", e);
+            }
+        }
     }
 
     private void initializeFocus()
@@ -121,7 +166,11 @@ public class QtLayout extends ViewGroup
 
         if (m_bottomDisplayFrame !=  r.bottom || oldh == -1) {
             m_bottomDisplayFrame =  r.bottom;
-            QtNative.setApplicationDisplayMetrics(metrics.widthPixels, metrics.heightPixels, w, h,
+            QtNative.setApplicationDisplayMetrics(metrics.widthPixels, metrics.heightPixels,
+                                                m_insetLeft,
+                                                m_insetTop,
+                                                w - m_insetLeft - m_insetRight,
+                                                h - m_insetTop - m_insetBottom,
                                                 metrics.xdpi,
                                                 metrics.ydpi,
                                                 metrics.scaledDensity,

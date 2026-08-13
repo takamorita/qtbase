@@ -113,6 +113,8 @@ static int m_surfaceId = 1;
 
 static QAndroidPlatformIntegration *m_androidPlatformIntegration = nullptr;
 
+static int m_desktopXPixels = 0;
+static int m_desktopYPixels = 0;
 static int m_desktopWidthPixels  = 0;
 static int m_desktopHeightPixels = 0;
 static double m_scaledDensity = 0;
@@ -160,6 +162,16 @@ namespace QtAndroid
         return m_androidPlatformIntegration
                ? m_androidPlatformIntegration->screen()->topLevelAt(globalPos)
                : 0;
+    }
+
+    int desktopXPixels()
+    {
+        return m_desktopXPixels;
+    }
+
+    int desktopYPixels()
+    {
+        return m_desktopYPixels;
     }
 
     int desktopWidthPixels()
@@ -659,6 +671,7 @@ static void setSurface(JNIEnv *env, jobject /*thiz*/, jint id, jobject jSurface,
 
 static void setDisplayMetrics(JNIEnv */*env*/, jclass /*clazz*/,
                             jint widthPixels, jint heightPixels,
+                            jint desktopXPixels, jint desktopYPixels,
                             jint desktopWidthPixels, jint desktopHeightPixels,
                             jdouble xdpi, jdouble ydpi,
                             jdouble scaledDensity, jdouble density, bool forceUpdate)
@@ -666,10 +679,14 @@ static void setDisplayMetrics(JNIEnv */*env*/, jclass /*clazz*/,
     // Android does not give us the correct screen size for immersive mode, but
     // the surface does have the right size
 
-    bool updateDesktopSize = m_desktopWidthPixels != desktopWidthPixels;
+    bool updateDesktopSize = m_desktopXPixels != desktopXPixels
+            || m_desktopYPixels != desktopYPixels || m_desktopWidthPixels != desktopWidthPixels
+            || m_desktopHeightPixels != desktopHeightPixels;
     widthPixels = qMax(widthPixels, desktopWidthPixels);
     heightPixels = qMax(heightPixels, desktopHeightPixels);
 
+    m_desktopXPixels = desktopXPixels;
+    m_desktopYPixels = desktopYPixels;
     m_desktopWidthPixels = desktopWidthPixels;
     m_desktopHeightPixels = desktopHeightPixels;
     m_scaledDensity = scaledDensity;
@@ -688,7 +705,8 @@ static void setDisplayMetrics(JNIEnv */*env*/, jclass /*clazz*/,
                                                         qRound(double(heightPixels) / ydpi * 25.4));
         m_androidPlatformIntegration->setScreenSize(widthPixels, heightPixels);
         if (updateDesktopSize || forceUpdate) {
-            m_androidPlatformIntegration->setDesktopSize(desktopWidthPixels, desktopHeightPixels);
+            m_androidPlatformIntegration->setDesktopSize(desktopXPixels, desktopYPixels,
+                                                         desktopWidthPixels, desktopHeightPixels);
         }
     }
 }
@@ -815,7 +833,7 @@ static JNINativeMethod methods[] = {
     {"quitQtCoreApplication", "()V", (void *)quitQtCoreApplication},
     {"terminateQt", "()V", (void *)terminateQt},
     {"waitForServiceSetup", "()V", (void *)waitForServiceSetup},
-    {"setDisplayMetrics", "(IIIIDDDDZ)V", (void *)setDisplayMetrics},
+    {"setDisplayMetrics", "(IIIIIIDDDDZ)V", (void *)setDisplayMetrics},
     {"setSurface", "(ILjava/lang/Object;II)V", (void *)setSurface},
     {"updateWindow", "()V", (void *)updateWindow},
     {"updateApplicationState", "(I)V", (void *)updateApplicationState},

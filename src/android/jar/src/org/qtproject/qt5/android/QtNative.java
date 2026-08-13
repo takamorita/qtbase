@@ -104,6 +104,8 @@ public class QtNative
     private static boolean m_isKeyboardHiding = false;
     private static int m_displayMetricsScreenWidthPixels = 0;
     private static int m_displayMetricsScreenHeightPixels = 0;
+    private static int m_displayMetricsDesktopXPixels = 0;
+    private static int m_displayMetricsDesktopYPixels = 0;
     private static int m_displayMetricsDesktopWidthPixels = 0;
     private static int m_displayMetricsDesktopHeightPixels = 0;
     private static double m_displayMetricsXDpi = .0;
@@ -369,6 +371,8 @@ public class QtNative
                     res[0] = startQtAndroidPlugin(qtParams, environment);
                     setDisplayMetrics(m_displayMetricsScreenWidthPixels,
                                       m_displayMetricsScreenHeightPixels,
+                                      m_displayMetricsDesktopXPixels,
+                                      m_displayMetricsDesktopYPixels,
                                       m_displayMetricsDesktopWidthPixels,
                                       m_displayMetricsDesktopHeightPixels,
                                       m_displayMetricsXDpi,
@@ -392,6 +396,8 @@ public class QtNative
 
     public static void setApplicationDisplayMetrics(int screenWidthPixels,
                                                     int screenHeightPixels,
+                                                    int desktopXPixels,
+                                                    int desktopYPixels,
                                                     int desktopWidthPixels,
                                                     int desktopHeightPixels,
                                                     double XDpi,
@@ -410,6 +416,8 @@ public class QtNative
             if (m_started) {
                 setDisplayMetrics(screenWidthPixels,
                                   screenHeightPixels,
+                                  desktopXPixels,
+                                  desktopYPixels,
                                   desktopWidthPixels,
                                   desktopHeightPixels,
                                   XDpi,
@@ -420,6 +428,8 @@ public class QtNative
             } else {
                 m_displayMetricsScreenWidthPixels = screenWidthPixels;
                 m_displayMetricsScreenHeightPixels = screenHeightPixels;
+                m_displayMetricsDesktopXPixels = desktopXPixels;
+                m_displayMetricsDesktopYPixels = desktopYPixels;
                 m_displayMetricsDesktopWidthPixels = desktopWidthPixels;
                 m_displayMetricsDesktopHeightPixels = desktopHeightPixels;
                 m_displayMetricsXDpi = XDpi;
@@ -997,6 +1007,8 @@ public class QtNative
     // screen methods
     public static native void setDisplayMetrics(int screenWidthPixels,
                                                 int screenHeightPixels,
+                                                int desktopXPixels,
+                                                int desktopYPixels,
                                                 int desktopWidthPixels,
                                                 int desktopHeightPixels,
                                                 double XDpi,

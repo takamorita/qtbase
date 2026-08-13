@@ -187,6 +187,7 @@ public class QtActivityDelegate
             m_activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             m_activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
         }
+        m_layout.setFullScreen(m_fullScreen);
         m_layout.requestLayout();
     }
 

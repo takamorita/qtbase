@@ -77,6 +77,8 @@ namespace QtAndroid
     void bringChildToBack(int surfaceId);
 
     QWindow *topLevelWindowAt(const QPoint &globalPos);
+    int desktopXPixels();
+    int desktopYPixels();
     int desktopWidthPixels();
     int desktopHeightPixels();
     double scaledDensity();

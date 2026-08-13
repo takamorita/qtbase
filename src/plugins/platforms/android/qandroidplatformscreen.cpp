@@ -323,8 +323,14 @@ void QAndroidPlatformScreen::setPhysicalSize(const QSize &size)
 
 void QAndroidPlatformScreen::setSize(const QSize &size)
 {
-    m_size = size;
-    QWindowSystemInterface::handleScreenGeometryChange(QPlatformScreen::screen(), geometry(), availableGeometry());
+    if (size != m_size) {
+        m_size = size;
+        QWindowSystemInterface::handleScreenGeometryChange(QPlatformScreen::screen(), geometry(), availableGeometry());
+        if (m_id != -1) {
+            releaseSurface();
+            QtAndroid::setSurfaceGeometry(m_id, geometry());
+        }
+    }
 }
 
 void QAndroidPlatformScreen::setAvailableGeometry(const QRect &rect)
@@ -349,11 +355,6 @@ void QAndroidPlatformScreen::setAvailableGeometry(const QRect &rect)
                     QWindowSystemInterface::handleExposeEvent(w, QRect(QPoint(0, 0), geometry.size()));
             }
         }
-    }
-
-    if (m_id != -1) {
-        releaseSurface();
-        QtAndroid::setSurfaceGeometry(m_id, rect);
     }
 }
 
@@ -418,7 +419,7 @@ void QAndroidPlatformScreen::doRedraw(QImage* screenGrabImage)
     }
     QMutexLocker lock(&m_surfaceMutex);
     if (m_id == -1 && m_rasterSurfaces) {
-        m_id = QtAndroid::createSurface(this, m_availableGeometry, true, m_depth);
+        m_id = QtAndroid::createSurface(this, geometry(), true, m_depth);
         AndroidDeadlockProtector protector;
         if (!protector.acquire())
             return;
