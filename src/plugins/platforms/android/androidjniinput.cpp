@@ -162,25 +162,42 @@ namespace QtAndroidInput
             return;
         }
 
+        QPointer<QWindow> safeWindow = window;
+
         // NOTE: Apparently, Qt expects Popups to be on top and have focus. If we move focus popup
         // should be closed (see notifyActiveWindowChange). So we close the popup first if some
         // other window is clicked. Otherwise Qt goes in an undefined state. I'm not 100% sure
         // though.
         if (focusWindow && (focusWindow->type() == Qt::Popup || focusWindow->type() == Qt::ToolTip)) {
+            QPointer<QWindow> safeFocusWindow = focusWindow;
             QMetaObject::invokeMethod(
-                qApp, [focusWindow]() { focusWindow->hide(); }, Qt::BlockingQueuedConnection);
+                qApp, [safeFocusWindow]() {
+                    if (safeFocusWindow)
+                        safeFocusWindow->hide();
+                    else
+                        qWarning() << "checkAndSetTopLevelWindow: window has been destroyed while losing focus!";
+                }, Qt::BlockingQueuedConnection);
         }
 
-        QAndroidPlatformWindowManager *wm = dynamic_cast<QAndroidPlatformWindowManager *>(window);
+        // the blocking queued call above could have been blocked long enough to destroy
+        // the actual `window`, so we should check if is it still a valid pointer
+        if (!safeWindow) return;
+
+        QAndroidPlatformWindowManager *wm = dynamic_cast<QAndroidPlatformWindowManager *>(safeWindow.data());
         if (wm) {
             // check if the window managed by this manager is blocked by a modal
             // dialog (because a window manager won't be blocked)
-            window = wm->realWindow()->window();
+            safeWindow = wm->realWindow()->window();
         }
-        if (window && !QGuiApplicationPrivate::instance()->isWindowBlocked(window)) {
+        if (safeWindow && !QGuiApplicationPrivate::instance()->isWindowBlocked(safeWindow.data())) {
             QMetaObject::invokeMethod(
-                qApp, [window]() { window->raise(); }, Qt::BlockingQueuedConnection);
-            QWindowSystemInterface::handleWindowActivated(window, Qt::ActiveWindowFocusReason);
+                qApp, [safeWindow]() {
+                    if (safeWindow)
+                        safeWindow->raise();
+                    else
+                        qWarning() << "checkAndSetTopLevelWindow: window has been destroyed while receiving focus!";
+                }, Qt::BlockingQueuedConnection);
+            QWindowSystemInterface::handleWindowActivated(safeWindow.data(), Qt::ActiveWindowFocusReason);
         }
     }
 
@@ -198,6 +215,13 @@ namespace QtAndroidInput
         }
         m_mouseGrabber = tlw;
         checkAndSetTopLevelWindow(m_mouseGrabber);
+
+        // checkAndSetTopLevelWindow() uses a blocking queued connection to
+        // bring m_mouseGrabber to the top, so, theoretically, m_mouseGrabber
+        // could have bee destroyed in the meantime (and QPointer will catch that)
+        if (!m_mouseGrabber)
+            return;
+
         // NOTE: mapping between MotionEvent's BUTTON states and Qt seem consistent
         m_mouseActionButton = actionButton;
         QWindowSystemInterface::handleMouseEvent(
@@ -428,6 +452,13 @@ namespace QtAndroidInput
         case AMOTION_EVENT_ACTION_DOWN:
             m_mouseGrabber = tlw;
             checkAndSetTopLevelWindow(m_mouseGrabber);
+
+            // checkAndSetTopLevelWindow() uses a blocking queued connection to
+            // bring m_mouseGrabber to the top, so, theoretically, m_mouseGrabber
+            // could have bee destroyed in the meantime (and QPointer will catch that)
+            if (!m_mouseGrabber)
+                return;
+
             m_emulatedPageUpPressed = false;
             m_emulatedPageDownPressed = false;
             m_emulatedF21Pressed = false;
