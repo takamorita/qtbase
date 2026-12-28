@@ -32,19 +32,19 @@ jobs:
           curl.exe -fsSL --retry 3 -o llvm-mingw.zip "$env:LLVM_MINGW_URL/$env:LLVM_MINGW.zip"
           if ($LASTEXITCODE) { throw 'The download failed.' }
           if ((Get-FileHash llvm-mingw.zip).Hash -ne $env:LLVM_MINGW_SHA256) { throw 'Unexpected checksum.' }
-          & "$env:SystemRoot\System32\tar.exe" -xf llvm-mingw.zip -C C:\
+          & "$env:SystemRoot\System32\tar.exe" -xf llvm-mingw.zip
           if ($LASTEXITCODE) { throw 'The archive could not be unpacked.' }
           Remove-Item llvm-mingw.zip
         working-directory: ${{ runner.temp }}
 
       - name: Fetch the prebuilt Qt
-        run: .github\build-qwindows.ps1 -Step deps -WorkDir C:\w -LlvmMingw "C:\$env:LLVM_MINGW"
+        run: .github\build-qwindows.ps1 -Step deps -WorkDir "$env:RUNNER_TEMP\w" -LlvmMingw "$env:RUNNER_TEMP\$env:LLVM_MINGW"
 
       - name: Build
-        run: .github\build-qwindows.ps1 -Step build -WorkDir C:\w -LlvmMingw "C:\$env:LLVM_MINGW"
+        run: .github\build-qwindows.ps1 -Step build -WorkDir "$env:RUNNER_TEMP\w" -LlvmMingw "$env:RUNNER_TEMP\$env:LLVM_MINGW"
 
       - uses: actions/upload-artifact@v7
         with:
           name: qwindows
-          path: C:\w\dist\qwindows.dll
+          path: ${{ runner.temp }}\w\dist\qwindows.dll
           if-no-files-found: error

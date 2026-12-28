@@ -2,8 +2,8 @@
 # prebuilt Qt that the Krita developers publish. The GitHub workflow runs this script, and it
 # runs the same way on any Windows PC with Git, Python 3.13 and llvm-mingw.
 #
-#   build-qwindows.ps1 -Step deps  -WorkDir C:\w -LlvmMingw C:\llvm-mingw -Python C:\python\python.exe
-#   build-qwindows.ps1 -Step build -WorkDir C:\w -LlvmMingw C:\llvm-mingw
+#   build-qwindows.ps1 -Step deps  -WorkDir ..\qwindows-build -LlvmMingw ..\llvm-mingw
+#   build-qwindows.ps1 -Step build -WorkDir ..\qwindows-build -LlvmMingw ..\llvm-mingw
 param(
     [Parameter(Mandatory)][ValidateSet('deps', 'build')][string]$Step,
     [Parameter(Mandatory)][string]$WorkDir,

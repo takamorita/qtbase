@@ -40,11 +40,11 @@ with Git, Python 3.13 and [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/re
 (`ucrt-x86_64`):
 
 ```powershell
-.github\build-qwindows.ps1 -Step deps  -WorkDir C:\w -LlvmMingw C:\llvm-mingw
-.github\build-qwindows.ps1 -Step build -WorkDir C:\w -LlvmMingw C:\llvm-mingw
+.github\build-qwindows.ps1 -Step deps  -WorkDir ..\qwindows-build -LlvmMingw ..\llvm-mingw
+.github\build-qwindows.ps1 -Step build -WorkDir ..\qwindows-build -LlvmMingw ..\llvm-mingw
 ```
 
-The result is `C:\w\dist\qwindows.dll`. The script downloads the prebuilt Qt that the Krita developers
+The result is `..\qwindows-build\dist\qwindows.dll`. The script downloads the prebuilt Qt that the Krita developers
 publish. KDE only serves the latest one, so the build may stop working when they update it.
 
 To use the file, close Krita, keep a copy of `bin\platforms\qwindows.dll` in Krita's folder, and
