@@ -13,6 +13,11 @@ LIBS += -ldwmapi -lsetupapi
 QMAKE_USE_PRIVATE += gdi32
 
 include(windows.pri)
+# Compile the patched font engine into the plugin instead of using the prebuilt static library.
+include($$PWD/../../../platformsupport/fontdatabases/windows/windows.pri)
+INCLUDEPATH += \
+    $$PWD/../../../platformsupport/fontdatabases/windows \
+    $$[QT_INSTALL_HEADERS]/freetype2
 
 SOURCES +=  \
     main.cpp \
