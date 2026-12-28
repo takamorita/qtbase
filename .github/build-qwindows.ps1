@@ -68,6 +68,10 @@ else {
         if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
         [void](New-Item -ItemType Directory $dir)
     }
+    # qmake looks for .qmake.conf by going up from the project and the build folder in step, so
+    # the build folder must be as deep as the project is in the source tree.
+    $build = "$build\src\plugins\platforms\windows"
+    [void](New-Item -ItemType Directory $build)
     $project = "$source\src\plugins\platforms\windows\windows.pro"
     # Without DESTDIR, Qt's build rules would put the plugin in \plugins of the current drive.
     $destDir = $dist -replace '\\', '/'
