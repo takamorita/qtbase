@@ -128,6 +128,23 @@ static void playSystemSound(const QString &soundName)
     }
 }
 
+// Returns whether the element belongs to a window that is not shown.
+static bool isInHiddenWindow(const QAccessibleInterface *accessible)
+{
+    // Not every element knows its window (item views and their cells do not),
+    // so look at the parents too.
+    bool isWidget = false;
+    for (const QAccessibleInterface *acc = accessible; acc && acc->isValid(); acc = acc->parent()) {
+        if (const QWindow *window = acc->window())
+            return !window->isVisible();
+        const QObject *object = acc->object();
+        isWidget = isWidget || (object && object->isWidgetType());
+    }
+    // Widgets without any native window have not been shown yet. For anything
+    // else the window is unknown, so do not claim that it is hidden.
+    return isWidget;
+}
+
 // Handles accessibility update notifications.
 void QWindowsUiaAccessibility::notifyAccessibilityUpdate(QAccessibleEvent *event)
 {
@@ -158,6 +175,11 @@ void QWindowsUiaAccessibility::notifyAccessibilityUpdate(QAccessibleEvent *event
 
     // No need to do anything when nobody is listening.
     if (!QWindowsUiaWrapper::instance()->clientsAreListening())
+        return;
+
+    // Clients cannot see elements of windows that are not shown yet, and raising
+    // events for them (e.g. while a main window is being built) is expensive.
+    if (isInHiddenWindow(accessible))
         return;
 
     switch (event->type()) {
