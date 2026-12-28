@@ -1171,9 +1171,13 @@ static int QT_WIN_CALLBACK storeFont(const LOGFONT *logFont, const TEXTMETRIC *t
 
 bool QWindowsFontDatabase::populateFamilyAliases(const QString &missingFamily)
 {
-    Q_UNUSED(missingFamily);
-
     if (m_hasPopulatedAliases)
+        return false;
+
+    // This is also called for families that were found but do not match the
+    // request perfectly (e.g. a different weight). Aliases cannot improve that,
+    // so do not load every installed font in that case.
+    if (!missingFamily.isEmpty() && QPlatformFontDatabase::isFamilyPopulated(missingFamily))
         return false;
 
     QStringList families = QFontDatabase().families();
