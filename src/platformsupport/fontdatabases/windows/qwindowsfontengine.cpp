@@ -473,6 +473,15 @@ bool QWindowsFontEngine::getOutlineMetrics(glyph_t glyph, const QTransform &t, g
 
 glyph_metrics_t QWindowsFontEngine::boundingBox(glyph_t glyph, const QTransform &t)
 {
+    // GetGlyphOutline() is slow and text layout asks for the same glyphs again
+    // and again (see getGlyphBearings()), so remember the untransformed metrics.
+    const bool cacheable = t.type() == QTransform::TxNone;
+    if (cacheable) {
+        const auto it = untransformedMetricsCache.constFind(glyph);
+        if (it != untransformedMetricsCache.constEnd())
+            return *it;
+    }
+
     HDC hdc = m_fontEngineData->hdc;
     SelectObject(hdc, hfont);
 
@@ -486,9 +495,11 @@ glyph_metrics_t QWindowsFontEngine::boundingBox(glyph_t glyph, const QTransform 
         GetCharABCWidthsFloat(hdc, ch, ch, &abc);
         int width = qRound(abc.abcfB);
 
-        return glyph_metrics_t(QFixed::fromReal(abc.abcfA), -tm.tmAscent, width, tm.tmHeight, width, 0).transformed(t);
+        glyphMetrics = glyph_metrics_t(QFixed::fromReal(abc.abcfA), -tm.tmAscent, width, tm.tmHeight, width, 0).transformed(t);
     }
 
+    if (cacheable)
+        untransformedMetricsCache.insert(glyph, glyphMetrics);
     return glyphMetrics;
 }
 

@@ -56,6 +56,7 @@
 #include <QtGui/QImage>
 #include <QtCore/QSharedPointer>
 #include <QtCore/QMetaType>
+#include <QtCore/QHash>
 
 #include <QtCore/qt_windows.h>
 
@@ -163,6 +164,7 @@ private:
     mutable QFixed lineWidth = -1;
     mutable unsigned char *widthCache = nullptr;
     mutable uint widthCacheSize = 0;
+    QHash<glyph_t, glyph_metrics_t> untransformedMetricsCache;
     mutable QFixed *designAdvances = nullptr;
     mutable int designAdvancesSize = 0;
 };
